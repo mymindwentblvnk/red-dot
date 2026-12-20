@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
-import { api, type AdminData, type AdminPlayer, type Entry, type Profile } from '@/lib/client/api';
+import { api, type AdminData, type AdminPlayer, type Entry, type GroupBoard, type GroupInfo, type Profile } from '@/lib/client/api';
 import { IconAdmin, IconBoard, IconProfile, IconSignIn, IconSignOut } from './Icons';
 import { signIn, signOut, type User } from '@/lib/client/firebase';
-import { AVATARS, NAME_MAX, cleanName, formatMs } from '@/lib/shared/protocol';
+import { AVATARS, GROUP_NAME_MAX, NAME_MAX, cleanGroupName, cleanName, formatMs } from '@/lib/shared/protocol';
 
 function Sheet({ children, onClose, label }: { children: ReactNode; onClose?: () => void; label: string }) {
   useEffect(() => {
@@ -204,38 +204,228 @@ export function AccountSheet({ profile, onEdit, onClose }: { profile: Profile; o
 
 /* ---------- leaderboard ---------- */
 
-export function LeaderboardSheet({ me, onClose }: { me: Profile | null; onClose: () => void }) {
+const GROUP_ERRORS: Record<string, string> = {
+  'no-player': 'Diesen Namen gibt es nicht.',
+  'already-member': 'Ist schon dabei.',
+  full: 'Die Gruppe ist voll.',
+  'too-many-groups': 'Du hast schon die maximale Zahl an Gruppen.',
+  'need-name': 'Lege zuerst deinen Namen fest.',
+  'bad-name': 'Der Name passt nicht (2 bis 24 Zeichen).',
+  'not-found': 'Diese Gruppe gibt es nicht mehr.',
+};
+const groupError = (e: unknown) => GROUP_ERRORS[(e as Error).message] ?? 'Hat nicht geklappt.';
+
+function Board({ entries, me, onRemove }: { entries: (Entry & { me?: boolean; owner?: boolean })[]; me?: string | null; onRemove?: (name: string) => void }) {
+  return (
+    <ol className="board">
+      {entries.map((e, i) => (
+        <li key={e.name} className={e.me || me === e.name ? 'me' : ''}>
+          <span className="rank">{e.ms ? i + 1 : '–'}</span>
+          <span className="who">
+            <span className="e">{e.emoji}</span>
+            <span className="n">{e.name}</span>
+          </span>
+          <span className="ms">{e.ms ? formatMs(e.ms) : '–'}</span>
+          {onRemove && !e.owner && (
+            <button className="remove" aria-label={`${e.name} entfernen`} onClick={() => onRemove(e.name)}>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+                <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
+              </svg>
+            </button>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The leaderboard: everyone, or one of my groups. */
+export function LeaderboardSheet({ me, signedIn, onClose }: { me: Profile | null; signedIn: boolean; onClose: () => void }) {
+  const [tab, setTab] = useState<string>('all'); // 'all', 'new' or a group id
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [groups, setGroups] = useState<GroupInfo[]>([]);
 
+  const loadGroups = () => {
+    if (signedIn) api.groups().then((r) => setGroups(r.groups), () => {});
+  };
   useEffect(() => {
     api.leaderboard().then(
       (r) => setEntries(r.entries),
       () => setFailed(true),
     );
-  }, []);
+    loadGroups();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedIn]);
 
   return (
     <Sheet onClose={onClose} label="Bestenliste">
       <h2>Bestenliste</h2>
-      {failed && <p className="muted">Konnte nicht geladen werden.</p>}
-      {!entries && !failed && <p className="muted">Lädt …</p>}
-      {entries?.length === 0 && <p className="muted">Noch niemand. Sei die erste Person.</p>}
-      {entries && entries.length > 0 && (
-        <ol className="board">
-          {entries.map((e, i) => (
-            <li key={e.name} className={me?.name === e.name ? 'me' : ''}>
-              <span className="rank">{i + 1}</span>
-              <span className="who">
-                <span className="e">{e.emoji}</span>
-                <span className="n">{e.name}</span>
-              </span>
-              <span className="ms">{formatMs(e.ms)}</span>
-            </li>
+      {signedIn && (
+        <div className="chips tabs" role="tablist">
+          <button className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>
+            Alle
+          </button>
+          {groups.map((g) => (
+            <button key={g.id} className={tab === g.id ? 'on' : ''} onClick={() => setTab(g.id)}>
+              {g.name}
+            </button>
           ))}
-        </ol>
+          <button className={`add ${tab === 'new' ? 'on' : ''}`} onClick={() => setTab('new')}>
+            + Gruppe
+          </button>
+        </div>
+      )}
+
+      {tab === 'all' && (
+        <>
+          {failed && <p className="muted">Konnte nicht geladen werden.</p>}
+          {!entries && !failed && <p className="muted">Lädt …</p>}
+          {entries?.length === 0 && <p className="muted">Noch niemand. Sei die erste Person.</p>}
+          {entries && entries.length > 0 && <Board entries={entries} me={me?.name} />}
+          {!signedIn && <p className="fine">Melde dich an, um eigene Bestenlisten mit Freunden oder Kollegen anzulegen.</p>}
+        </>
+      )}
+
+      {tab === 'new' && (
+        <NewGroup
+          onCreated={(id) => {
+            loadGroups();
+            setTab(id);
+          }}
+        />
+      )}
+
+      {tab !== 'all' && tab !== 'new' && (
+        <GroupView
+          key={tab}
+          id={tab}
+          onGone={() => {
+            loadGroups();
+            setTab('all');
+          }}
+          onChanged={loadGroups}
+        />
       )}
     </Sheet>
+  );
+}
+
+function NewGroup({ onCreated }: { onCreated: (id: string) => void }) {
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function create() {
+    setBusy(true);
+    setError('');
+    try {
+      const r = await api.groupAction('create', { name });
+      onCreated(r.id!);
+    } catch (e) {
+      setError(groupError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="stack">
+      <p className="muted">Eine eigene Bestenliste, etwa für Freunde oder das Büro. Du fügst Leute über ihren Namen hinzu.</p>
+      <input
+        className="name-input"
+        placeholder="Name der Gruppe"
+        maxLength={GROUP_NAME_MAX}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && cleanGroupName(name) && void create()}
+      />
+      <button className="btn primary" disabled={busy || !cleanGroupName(name)} onClick={create}>
+        Gruppe anlegen
+      </button>
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
+function GroupView({ id, onGone, onChanged }: { id: string; onGone: () => void; onChanged: () => void }) {
+  const [board, setBoard] = useState<GroupBoard | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [add, setAdd] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [confirm, setConfirm] = useState(false);
+
+  const load = () => api.group(id).then(setBoard, () => setFailed(true));
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  async function act(action: 'add' | 'remove' | 'delete', name?: string) {
+    setBusy(true);
+    setError('');
+    try {
+      await api.groupAction(action, { id, name });
+      if (action === 'delete' || (action === 'remove' && board?.entries.find((e) => e.me)?.name === name)) return onGone();
+      if (action === 'add') setAdd('');
+      await load();
+      onChanged();
+    } catch (e) {
+      setError(groupError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (failed) return <p className="muted">Konnte nicht geladen werden.</p>;
+  if (!board) return <p className="muted">Lädt …</p>;
+  const myName = board.entries.find((e) => e.me)?.name;
+
+  return (
+    <div className="stack">
+      <Board entries={board.entries} onRemove={board.owner && editing ? (n) => void act('remove', n) : undefined} />
+      {board.entries.length === 1 && board.owner && <p className="muted">Noch allein hier. Füge Leute über ihren Namen hinzu.</p>}
+
+      {board.owner && (
+        <>
+          <div className="add-row">
+            <input
+              className="name-input"
+              placeholder="Name hinzufügen"
+              maxLength={NAME_MAX}
+              value={add}
+              onChange={(e) => setAdd(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && cleanName(add) && void act('add', add)}
+            />
+            <button className="btn" disabled={busy || !cleanName(add)} onClick={() => void act('add', add)}>
+              Hinzufügen
+            </button>
+          </div>
+          {error && <p className="error">{error}</p>}
+          <div className="group-foot">
+            {board.entries.length > 1 && (
+              <button className="link" onClick={() => setEditing(!editing)}>
+                {editing ? 'Fertig' : 'Mitglieder entfernen'}
+              </button>
+            )}
+            <button className="link danger" disabled={busy} onClick={() => (confirm ? void act('delete') : setConfirm(true))}>
+              {confirm ? 'Wirklich löschen?' : 'Gruppe löschen'}
+            </button>
+          </div>
+        </>
+      )}
+
+      {!board.owner && myName && (
+        <>
+          {error && <p className="error">{error}</p>}
+          <div className="group-foot">
+            <button className="link danger" disabled={busy} onClick={() => (confirm ? void act('remove', myName) : setConfirm(true))}>
+              {confirm ? 'Wirklich verlassen?' : 'Gruppe verlassen'}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 

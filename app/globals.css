@@ -365,3 +365,19 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 @media (prefers-reduced-motion: reduce) {
   .dot::after, .dot::before { animation: none; }
 }
+
+/* leaderboard tabs and groups */
+.chips.tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -0.2rem -1.5rem 0; padding: 0 1.5rem; }
+.chips.tabs::-webkit-scrollbar { display: none; }
+.chips.tabs button { flex: none; white-space: nowrap; }
+.chips.tabs button.add { color: var(--muted); }
+.board .remove { margin-left: 0.6rem; color: var(--muted); display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; }
+.board .remove:active { background: var(--faint); color: var(--fg); }
+.add-row { display: flex; gap: 0.5rem; }
+.add-row .name-input { flex: 1; min-width: 0; }
+.add-row .btn { flex: none; padding-inline: 1rem; }
+.group-foot { display: flex; justify-content: space-between; gap: 1rem; padding-top: 0.2rem; }
+.link { font-size: 0.85rem; color: var(--muted); padding: 0.3rem 0; }
+.link.danger { color: #ff6b5f; margin-left: auto; }
+.link:disabled { opacity: 0.4; }
+.stack > .name-input { flex: none; }

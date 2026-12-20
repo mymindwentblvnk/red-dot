@@ -15,6 +15,10 @@ export type Profile = {
   name: string | null; emoji: string | null; bestMs: number; runs: number; totalMs: number; rank: number | null; admin: boolean;
 };
 export type Entry = { name: string; emoji: string; ms: number };
+export type GroupInfo = { id: string; name: string; members: number; owner: boolean };
+export type GroupEntry = Entry & { owner: boolean; me: boolean };
+export type GroupBoard = { id: string; name: string; owner: boolean; entries: GroupEntry[] };
+type GroupAction = 'create' | 'add' | 'remove' | 'rename' | 'delete';
 export type AdminPlayer = { uid: string; name: string | null; emoji: string | null; bestMs: number; runs: number; banned: boolean };
 export type AdminData = { totals: { players: number; runs: number }; players: AdminPlayer[] };
 
@@ -35,4 +39,8 @@ export const api = {
   adminAction: (uid: string, action: 'ban' | 'unban' | 'reset-name' | 'reset-best') =>
     call<{ ok: true }>('/api/admin/players', { method: 'POST', body: JSON.stringify({ uid, action }) }),
   leaderboard: () => call<{ entries: Entry[] }>('/api/leaderboard'),
+  groups: () => call<{ groups: GroupInfo[] }>('/api/groups'),
+  group: (id: string) => call<GroupBoard>(`/api/groups?id=${encodeURIComponent(id)}`),
+  groupAction: (action: GroupAction, body: { id?: string; name?: string }) =>
+    call<{ ok?: true; id?: string; name?: string }>('/api/groups', { method: 'POST', body: JSON.stringify({ action, ...body }) }),
 };

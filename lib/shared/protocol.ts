@@ -57,3 +57,20 @@ export function formatMs(ms: number, withTenths = true): string {
   const base = h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
   return withTenths ? `${base}.${tenths}` : base;
 }
+
+/* ---------- Groups ---------- */
+
+/** Private leaderboards: a player can own a few, each with a limited number of members. */
+export const GROUP_MAX_MEMBERS = 50;
+export const GROUPS_PER_OWNER = 10;
+export const GROUP_NAME_MAX = 24;
+
+/** Returns the cleaned group name, or null if it is not acceptable. */
+export function cleanGroupName(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const name = raw.normalize('NFC').replace(/\s+/g, ' ').trim();
+  const len = [...name].length;
+  if (len < 2 || len > GROUP_NAME_MAX) return null;
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} .,!&'()_-]*$/u.test(name)) return null;
+  return name;
+}

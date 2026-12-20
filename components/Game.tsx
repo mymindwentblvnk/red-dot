@@ -439,7 +439,7 @@ export default function Game() {
         <AccountSheet profile={profile} onEdit={() => setSheet('onboarding')} onClose={() => setSheet(null)} />
       )}
       {sheet === 'leaderboard' && (
-        <LeaderboardSheet me={profile} onClose={() => setSheet(null)} />
+        <LeaderboardSheet me={profile} signedIn={!!user && !!profile?.name} onClose={() => setSheet(null)} />
       )}
     </main>
   );

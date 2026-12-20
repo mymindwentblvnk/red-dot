@@ -26,6 +26,7 @@ The game only checks live that a human is holding the dot. Finger positions are 
 - `runs/{sid}`: uid | null, ms, beats, cut (why the last seconds did not count), claimHash (anonymous runs)
 - `players/{uid}`: name, emoji, bestMs, runs, totalMs, banned
 - `names/{lowercase name}`: uid (unique names)
+- `groups/{id}`: name, owner, members (uids, max 50; up to 10 groups per owner). Private leaderboards via `/api/groups`; members are added by their unique name, so uids never reach the client. A group board reads its members' player docs (`getAll`).
 - `meta/leaderboard`: the top 100 as one document, so the leaderboard costs one read. Updated in transactions when a named player sets a new best, claims runs or renames; rebuilt from `players` after admin actions or if missing (`lib/server/board.ts`).
 
 Admin (menu -> Verwaltung, only for `ADMIN_EMAIL`): hide/unhide players, reset a name, reset a best time.

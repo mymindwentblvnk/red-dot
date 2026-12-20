@@ -54,6 +54,7 @@ Danach meldet sich das Spiel jede volle Stunde.
 
 - **Spielen ohne Konto:** Zeiten bleiben auf dem Gerät. Wer sich danach mit Google anmeldet, bekommt sie ins Konto übernommen.
 - **Mit Konto:** Beim ersten Login wählst du einen Namen und ein Emoji als Avatar. Damit erscheinst du in der Bestenliste.
+- **Eigene Bestenlisten:** Lege Gruppen für Freunde oder das Büro an und füge Leute über ihren eindeutigen Namen hinzu. Jede Gruppe erscheint als eigener Reiter in der Bestenliste.
 - **Fair:** Die Zeit misst allein der Server. Du musst den Punkt nur ruhig halten, nichts bewegen. Lässt du los, verlässt die App oder bricht die Verbindung ab, endet der Lauf.
 
 **Als App installieren:** Auf dem iPhone in Safari „Teilen → Zum Home-Bildschirm“, auf Android im Chrome-Menü „App installieren“. Das Spiel startet dann im Vollbild mit eigenem Icon.
