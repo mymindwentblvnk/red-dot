@@ -4,12 +4,11 @@ Halte den Punkt. So lange du kannst.
 
 **▶ https://hold-the-red-dot.vercel.app** (fürs Handy gemacht)
 
-Ein einziger roter Punkt. Wer ihn am längsten gedrückt hält, steht oben auf der Bestenliste. Je länger du hältst, desto wilder wird es: 16 Meilensteine, 15 davon mit eigenem Effekt.
+Ein einziger roter Punkt. Wer ihn am längsten gedrückt hält, steht oben auf der Bestenliste. Je länger du hältst, desto wilder wird es: 15 Meilensteine, jeder mit eigenem Effekt.
 
 | Zeit | Meilenstein | Was passiert |
 |---|---|---|
 | 10 s | Ring | Ein feiner Ring legt sich um den Punkt |
-| 20 s | Folge dem Punkt | Der Punkt beginnt zu wandern, dein Finger muss mit |
 | 30 s | – | Kurze Vibration |
 | 1 min | Glow | Vibration und ein leichter Glow |
 | 2 min | Funken | Funken umkreisen den Punkt |
@@ -55,7 +54,7 @@ Danach meldet sich das Spiel jede volle Stunde.
 
 - **Spielen ohne Konto:** Zeiten bleiben auf dem Gerät. Wer sich danach mit Google anmeldet, bekommt sie ins Konto übernommen.
 - **Mit Konto:** Beim ersten Login wählst du einen Namen und ein Emoji als Avatar. Damit erscheinst du in der Bestenliste.
-- **Nur Menschen:** Ab 20 Sekunden wandert der Punkt langsam, und dein Finger muss ihm folgen. Ein Gewicht oder ein fest liegender Stift auf dem Display fällt so auf. Die Zeit misst allein der Server.
+- **Fair:** Die Zeit misst allein der Server. Du musst den Punkt nur ruhig halten, nichts bewegen. Lässt du los, verlässt die App oder bricht die Verbindung ab, endet der Lauf.
 
 **Als App installieren:** Auf dem iPhone in Safari „Teilen → Zum Home-Bildschirm“, auf Android im Chrome-Menü „App installieren“. Das Spiel startet dann im Vollbild mit eigenem Icon.
 

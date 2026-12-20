@@ -3,10 +3,7 @@ import { json, rejectBots } from '@/lib/server/http';
 import { getUser } from '@/lib/server/auth';
 import { signToken } from '@/lib/server/token';
 import { hashSecret } from '@/lib/server/players';
-import { LEGS, type Vec } from '@/lib/shared/protocol';
 
-// the dot rests in the centre until the first heartbeat (drift starts later anyway)
-const START_PATH: Vec[] = Array.from({ length: LEGS }, () => [0, 0]);
 
 export async function POST(req: Request) {
   const bot = await rejectBots();
@@ -21,9 +18,7 @@ export async function POST(req: Request) {
     t0: now,
     last: now,
     n: 0,
-    from: [0, 0],
-    path: START_PATH,
     ch: hashSecret(claimSecret),
   });
-  return json({ token, claimSecret, from: [0, 0], path: START_PATH });
+  return json({ token, claimSecret });
 }

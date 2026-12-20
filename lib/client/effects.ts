@@ -290,7 +290,6 @@ export class Effects {
 /** Milestones: seconds, label and vibration pattern. Named ones bring a new effect. */
 export const MILESTONES: { s: number; label: string; buzz?: number | number[] }[] = [
   { s: 10, label: '10 Sekunden' },
-  { s: 20, label: 'Folge dem Punkt' },
   { s: 30, label: '30 Sekunden', buzz: 15 },
   { s: 60, label: '1 Minute · Glow', buzz: 40 },
   { s: 120, label: '2 Minuten · Funken', buzz: [30, 60, 30] },

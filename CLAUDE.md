@@ -16,8 +16,8 @@ Mobile web game: hold the red dot as long as you can. Next.js 16 (App Router) on
 
 ## Human detection (see `lib/shared/protocol.ts`, `lib/server/validate.ts`)
 The game only checks live that a human is holding the dot. Finger positions are not stored.
-1. Server time only: a run is a chain of HMAC-signed tokens (`/api/run/start` -> `/beat` every 15 s -> `/end`). A heartbeat later than 20 s ends the run at the last valid beat. Heartbeats never touch Firestore; each one is a Vercel function call, so `BEAT_MS` sets the cost of a run (4 calls per minute of play).
-2. Presence check: after 20 s the dot drifts to server-chosen random targets, further than its own radius. Each heartbeat's response carries the next 3 targets (one 5 s leg each: 3.5 s glide, 1.5 s rest), so the path is never known more than 15 s ahead. Finger samples `[t, fx, fy, dx, dy]` come back with the next heartbeat; per leg the finger must stay on the dot and follow it, so a weight or a fixed stylus fails at the first heartbeat after the drift starts.
+1. Server time only: a run is a chain of HMAC-signed tokens (`/api/run/start` -> `/beat` every 60 s -> `/end`). A heartbeat later than 75 s ends the run at the last valid beat. Heartbeats never touch Firestore; each one is a Vercel function call, so `BEAT_MS` sets the cost of a run (1 call per minute of play).
+2. The dot stays still in the centre and a still finger is fine: players are never forced to move. The client ends the run when the finger leaves the dot for more than 250 ms.
 3. Only trusted pointer events (`isTrusted`), a single pointer, and the tab must stay visible. A Screen Wake Lock keeps the display on during a run (a still finger is not activity for the OS); where it is unavailable the run still works.
 4. Vercel BotID on every write endpoint.
 5. Each run is stored once (`runs/{sid}` via `create()`), so replays fail.

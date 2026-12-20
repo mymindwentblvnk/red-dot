@@ -1,6 +1,5 @@
 'use client';
 import { auth } from './firebase';
-import type { Sample, Vec } from '../shared/protocol';
 
 async function call<T>(path: string, init: RequestInit & { authed?: boolean } = {}): Promise<T> {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
@@ -12,7 +11,6 @@ async function call<T>(path: string, init: RequestInit & { authed?: boolean } = 
   return data as T;
 }
 
-export type Segment = { token: string; from: Vec; path: Vec[] };
 export type Profile = {
   name: string | null; emoji: string | null; bestMs: number; runs: number; totalMs: number; rank: number | null; admin: boolean;
 };
@@ -21,12 +19,12 @@ export type AdminPlayer = { uid: string; name: string | null; emoji: string | nu
 export type AdminData = { totals: { players: number; runs: number }; players: AdminPlayer[] };
 
 export const api = {
-  start: () => call<Segment & { claimSecret: string }>('/api/run/start', { method: 'POST', body: '{}' }),
-  beat: (token: string, samples: Sample[]) =>
-    call<Segment & { elapsed: number }>('/api/run/beat', { method: 'POST', body: JSON.stringify({ token, samples }) }),
-  end: (token: string, samples: Sample[]) =>
+  start: () => call<{ token: string; claimSecret: string }>('/api/run/start', { method: 'POST', body: '{}' }),
+  beat: (token: string) =>
+    call<{ token: string; elapsed: number }>('/api/run/beat', { method: 'POST', body: JSON.stringify({ token }) }),
+  end: (token: string) =>
     call<{ sid: string; ms: number; cut: string | null; previousBest: number }>('/api/run/end', {
-      method: 'POST', body: JSON.stringify({ token, samples }), keepalive: true,
+      method: 'POST', body: JSON.stringify({ token }), keepalive: true,
     }),
   claim: (runs: { sid: string; secret: string }[]) =>
     call<{ claimed: string[] }>('/api/claim', { method: 'POST', body: JSON.stringify({ runs }) }),

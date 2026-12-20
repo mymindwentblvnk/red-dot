@@ -1,38 +1,29 @@
 import { FieldValue } from '@google-cloud/firestore';
 import { json, readJson, rejectBots } from '@/lib/server/http';
 import { verifyToken } from '@/lib/server/token';
-import { checkSegment } from '@/lib/server/validate';
+import { checkBeat } from '@/lib/server/validate';
 import { getDb } from '@/lib/server/db';
 import { addRuns, type PlayerDoc } from '@/lib/server/players';
 import { boardRef, updateBoard } from '@/lib/server/board';
-import { MAX_GAP_MS, MAX_RUN_MS } from '@/lib/shared/protocol';
+import { MAX_RUN_MS } from '@/lib/shared/protocol';
 
 export async function POST(req: Request) {
   const bot = await rejectBots();
   if (bot) return bot;
-  let body: { token?: unknown; samples?: unknown };
+  let body: { token?: unknown };
   try {
-    body = (await readJson(req, 48_000)) as typeof body;
+    body = (await readJson(req)) as typeof body;
   } catch {
     return json({ error: 'bad-request' }, 400);
   }
   const t = verifyToken(body.token);
   if (!t) return json({ error: 'bad-token' }, 400);
 
-  // Only server time counts. The last segment counts if it is short
-  // enough and its samples hold up; otherwise the run ends at the last
-  // accepted heartbeat.
+  // Only server time counts. If the end comes too late after the last
+  // heartbeat, the run ends at that heartbeat.
   const now = Date.now();
-  const gap = now - t.last;
-  let ms = t.last - t.t0;
-  let reason: string | null = null;
-  if (gap <= MAX_GAP_MS) {
-    const seg = checkSegment(body.samples, t.from, t.path, gap, true);
-    if (seg.ok) ms = now - t.t0;
-    else reason = seg.reason;
-  } else {
-    reason = 'timeout';
-  }
+  const reason = checkBeat(t, now, true);
+  let ms = reason === 'timeout' ? t.last - t.t0 : now - t.t0;
   ms = Math.min(ms, MAX_RUN_MS);
 
   const db = getDb();

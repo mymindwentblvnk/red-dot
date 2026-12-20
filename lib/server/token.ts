@@ -1,5 +1,4 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import type { Vec } from '../shared/protocol';
 
 /**
  * A run's state travels between client and server as an HMAC-signed token,
@@ -13,8 +12,6 @@ export type RunToken = {
   t0: number; // server time the run started
   last: number; // server time of the last accepted heartbeat
   n: number; // accepted heartbeats
-  from: Vec; // where the dot starts in the current heartbeat
-  path: Vec[]; // the dot's targets in the current heartbeat, one per leg
   ch: string; // sha256 of the claim secret, lets an anonymous run be claimed later
 };
 

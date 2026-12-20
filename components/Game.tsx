@@ -5,7 +5,7 @@ import { onUser, type User } from '@/lib/client/firebase';
 import { addRun, loadRuns, localBest, removeRuns, setLocalBest } from '@/lib/client/local';
 import { Effects, dotStyle, milestoneAt } from '@/lib/client/effects';
 import {
-  BEAT_MS, DOT_R, ON_DOT_TOLERANCE, SAMPLE_MS, MAX_SAMPLES, formatMs, type Sample, type Vec, dotAt,
+  BEAT_MS, DOT_R, ON_DOT_TOLERANCE, formatMs, type Vec,
 } from '@/lib/shared/protocol';
 import { AccountSheet, AdminSheet, LeaderboardSheet, MenuSheet, OnboardingSheet, SignInSheet } from './Sheets';
 
@@ -18,13 +18,8 @@ type Run = {
   pointerId: number;
   startedAt: number; // performance.now()
   finger: { x: number; y: number };
-  samples: Sample[];
-  lastSample: number;
   token: string | null;
   claimSecret: string | null;
-  from: Vec; // the current heartbeat's path: start and one target per leg
-  path: Vec[];
-  segStart: number; // performance.now() when the path started
   beatTimer: number | null;
   offSince: number | null;
   start: Promise<void>;
@@ -129,10 +124,9 @@ export default function Game() {
       const run = runRef.current;
       const { cx, cy, u } = geo.current;
 
-      let dot: Vec = [0, 0];
+      const dot: Vec = [0, 0]; // the dot rests in the centre
       let s = frozenRef.current;
       if (run) {
-        dot = dotAt(run.from, run.path, now - run.segStart);
         const ms = now - run.startedAt;
         s = ms / 1000;
         if (timerRef.current) timerRef.current.textContent = formatMs(ms);
@@ -170,7 +164,7 @@ export default function Game() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** Per-frame bookkeeping while holding: samples, off-dot check, milestones. */
+  /** Per-frame bookkeeping while holding: off-dot check, milestones. */
   function tick(run: Run, now: number, dot: Vec, s: number) {
     if (run.ending) return;
     const { cx, cy, u } = geo.current;
@@ -182,11 +176,6 @@ export default function Game() {
       if (now - run.offSince > 250) void finish('lost');
     } else {
       run.offSince = null;
-      if (now - run.lastSample >= SAMPLE_MS) {
-        run.lastSample = now;
-        run.samples.push([Math.round(now - run.segStart), r4(f[0]), r4(f[1]), r4(dot[0]), r4(dot[1])]);
-        if (run.samples.length > MAX_SAMPLES) run.samples.shift();
-      }
     }
 
     const whole = Math.floor(s);
@@ -218,13 +207,8 @@ export default function Game() {
       pointerId: e.pointerId,
       startedAt: now,
       finger: { x: e.clientX, y: e.clientY },
-      samples: [],
-      lastSample: 0,
       token: null,
       claimSecret: null,
-      from: [0, 0],
-      path: [],
-      segStart: now,
       beatTimer: null,
       offSince: null,
       ending: false,
@@ -249,21 +233,15 @@ export default function Game() {
   function scheduleBeat(run: Run) {
     run.beatTimer = window.setTimeout(async () => {
       if (run.ending || !run.token) return;
-      const samples = run.samples.splice(0);
       try {
-        const r = await api.beat(run.token, samples);
+        const r = await api.beat(run.token);
         if (run.ending) return;
         run.token = r.token;
-        // samples taken while waiting belong to the new path, before its start
-        const start = performance.now();
-        for (const s of run.samples) s[0] -= start - run.segStart;
-        run.from = r.from;
-        run.path = r.path;
-        run.segStart = start;
         scheduleBeat(run);
       } catch (err) {
+        // the server answered but did not accept the heartbeat: that is not a network problem
         const status = (err as { status?: number }).status;
-        void finish(status === 409 ? 'rejected' : 'network');
+        void finish(status && status < 500 ? 'rejected' : 'network');
       }
     }, BEAT_MS);
   }
@@ -313,7 +291,7 @@ export default function Game() {
     let previousBest = best;
     if (run.token) {
       try {
-        const r = await api.end(run.token, run.samples);
+        const r = await api.end(run.token);
         ms = r.ms;
         saved = true;
         if (r.cut && !note) note = 'Letzte Sekunden nicht bestätigt';
@@ -467,4 +445,3 @@ export default function Game() {
   );
 }
 
-const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
