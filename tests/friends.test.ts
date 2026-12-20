@@ -14,5 +14,6 @@ describe('friendships', () => {
     ];
     expect(splitFriendships(docs, 'a')).toEqual({ friends: ['b'], incoming: ['c'], outgoing: ['d'] });
     expect(splitFriendships(docs, 'c')).toEqual({ friends: [], incoming: [], outgoing: ['a'] });
+    expect(splitFriendships(docs, 'z')).toEqual({ friends: [], incoming: [], outgoing: [] });
   });
 });
