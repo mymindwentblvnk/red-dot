@@ -4,7 +4,7 @@ import { getUser } from '@/lib/server/auth';
 import { getDb } from '@/lib/server/db';
 import type { PlayerDoc } from '@/lib/server/players';
 
-export const LOG_MAX_CHARS = 60_000;
+export const LOG_MAX_CHARS = 150_000;
 
 /**
  * A player sends their on-device diagnostic log (Menu > Protokoll) to the

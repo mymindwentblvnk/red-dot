@@ -4,23 +4,28 @@
  * Kept in localStorage (ring buffer), never sent anywhere: the player copies
  * or shares it from the menu. Technical events only, no names or ids.
  */
-const KEY = 'reddot-log';
-const MAX = 500;
+const KEY = 'reddot-log2';
+const RUNS_KEPT = 10; // the last ten runs, each with its own section
+const PER_RUN = 120; // entries per run (a long run keeps its start and its newest events)
+const GENERAL = 80; // events outside a run
 
 type Entry = [t: number, event: string, data?: string];
+type RunLog = { t: number; e: Entry[] };
+type Store = { runs: RunLog[]; gen: Entry[] };
 
-let buf: Entry[] | null = null;
+let store: Store | null = null;
+let active = false; // a run is being logged
 let timer: number | undefined;
 
-function load(): Entry[] {
-  if (buf) return buf;
+function load(): Store {
+  if (store) return store;
   try {
-    const raw = localStorage.getItem(KEY);
-    buf = raw ? (JSON.parse(raw) as Entry[]) : [];
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Store | null;
+    store = raw && Array.isArray(raw.runs) && Array.isArray(raw.gen) ? raw : { runs: [], gen: [] };
   } catch {
-    buf = [];
+    store = { runs: [], gen: [] };
   }
-  return buf;
+  return store;
 }
 
 function persist() {
@@ -32,11 +37,33 @@ function persist() {
   }
 }
 
+/** Starts a new section for a run; keeps only the last RUNS_KEPT runs. */
+export function dlogRunStart() {
+  const st = load();
+  st.runs.push({ t: Date.now(), e: [] });
+  if (st.runs.length > RUNS_KEPT) st.runs.splice(0, st.runs.length - RUNS_KEPT);
+  active = true;
+}
+
+/** Events after this go to the general list again. */
+export function dlogRunStop() {
+  active = false;
+  flushLog();
+}
+
 export function dlog(event: string, data?: Record<string, unknown> | string) {
-  const b = load();
+  const st = load();
   const d = data === undefined ? undefined : typeof data === 'string' ? data : JSON.stringify(data);
-  b.push([Date.now(), event, d]);
-  if (b.length > MAX) b.splice(0, b.length - MAX);
+  const entry: Entry = [Date.now(), event, d];
+  const run = active ? st.runs[st.runs.length - 1] : undefined;
+  if (run) {
+    run.e.push(entry);
+    // keep the first 30 (how it started) and the newest ones
+    if (run.e.length > PER_RUN) run.e.splice(30, run.e.length - PER_RUN);
+  } else {
+    st.gen.push(entry);
+    if (st.gen.length > GENERAL) st.gen.splice(0, st.gen.length - GENERAL);
+  }
   if (timer === undefined) timer = window.setTimeout(persist, 300);
 }
 
@@ -46,7 +73,7 @@ export function flushLog() {
 }
 
 export function clearLog() {
-  buf = [];
+  store = { runs: [], gen: [] };
   persist();
 }
 
@@ -62,10 +89,15 @@ export function logText(): string {
     `Standalone (installiert): ${window.matchMedia('(display-mode: standalone)').matches}, Online: ${navigator.onLine}`,
     '',
   ];
-  const t0 = load()[0]?.[0] ?? 0;
-  const lines = load().map(([t, e, d]) => {
-    const clock = new Date(t).toISOString().slice(11, 23);
-    return `${clock} +${((t - t0) / 1000).toFixed(2)}s ${e}${d ? ' ' + d : ''}`;
+  const fmt = (list: Entry[], t0: number) =>
+    list.map(([t, e, d]) => `${new Date(t).toISOString().slice(11, 23)} +${((t - t0) / 1000).toFixed(2)}s ${e}${d ? ' ' + d : ''}`);
+  const st = load();
+  const out = head.slice();
+  st.runs.forEach((r, i) => {
+    out.push(`=== Lauf ${i + 1} von ${st.runs.length}, ${new Date(r.t).toISOString().replace('T', ' ').slice(0, 19)} UTC ===`);
+    out.push(...fmt(r.e, r.t), '');
   });
-  return head.concat(lines.length ? lines : ['(noch keine Einträge)']).join('\n');
+  if (st.gen.length) out.push('=== Sonstige Ereignisse (außerhalb eines Laufs) ===', ...fmt(st.gen, st.gen[0][0]));
+  if (!st.runs.length && !st.gen.length) out.push('(noch keine Einträge)');
+  return out.join('\n');
 }

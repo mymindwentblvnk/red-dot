@@ -560,7 +560,7 @@ async function copyText(text: string, box?: HTMLTextAreaElement | null): Promise
 }
 
 /** Fits a long log into what the server accepts: the device header plus the newest lines. */
-function fitLog(text: string, max = 55_000): string {
+function fitLog(text: string, max = 140_000): string {
   if (text.length <= max) return text;
   return text.slice(0, 1_000) + '\n[… ältere Einträge gekürzt …]\n' + text.slice(text.length - (max - 1_000));
 }
@@ -607,7 +607,7 @@ export function DiagSheet({ signedIn, onClose }: { signedIn: boolean; onClose: (
     <Sheet onClose={onClose} label="Problem melden">
       <h2>Problem melden</h2>
       <p className="muted">
-        Der Bericht hält technische Ereignisse der letzten Läufe fest (Berührungen, App-Wechsel, Verbindung). Es enthält keine Namen und wird nur gesendet, wenn du auf „An Admin senden“ tippst. Dann sieht der Admin, von wem es kommt.
+        Der Bericht hält technische Ereignisse der letzten 10 Läufe fest (Berührungen, App-Wechsel, Verbindung). Es enthält keine Namen und wird nur gesendet, wenn du auf „An Admin senden“ tippst. Dann sieht der Admin, von wem es kommt.
         Tritt ein Problem auf, etwa ein abgebrochener Lauf, öffne direkt danach diese Seite und sende den Bericht an den Admin.
       </p>
       <textarea ref={box} className="logbox" readOnly value={text} spellCheck={false} />

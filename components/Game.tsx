@@ -7,7 +7,7 @@ import { Effects, dotStyle, milestoneAt } from '@/lib/client/effects';
 import {
   BEAT_MS, DOT_R, ON_DOT_TOLERANCE, formatMs, type Vec,
 } from '@/lib/shared/protocol';
-import { dlog, flushLog } from '@/lib/client/debuglog';
+import { dlog, dlogRunStart, dlogRunStop, flushLog } from '@/lib/client/debuglog';
 import { AccountSheet, AdminSheet, DiagSheet, FriendsSheet, LeaderboardSheet, MenuSheet, OnboardingSheet, SignInSheet } from './Sheets';
 
 type Phase = 'idle' | 'holding' | 'result';
@@ -183,7 +183,7 @@ export default function Game() {
     const whole = Math.floor(s);
     if (!run.shown.has(whole)) {
       run.shown.add(whole);
-      dlog('sec', { s: whole, x: Math.round(run.finger.x), y: Math.round(run.finger.y), dist: +Math.hypot(f[0] - dot[0], f[1] - dot[1]).toFixed(3), win: `${window.innerWidth}x${window.innerHeight}` });
+      if (whole <= 30 || whole % 10 === 0) dlog('sec', { s: whole, x: Math.round(run.finger.x), y: Math.round(run.finger.y), dist: +Math.hypot(f[0] - dot[0], f[1] - dot[1]).toFixed(3), win: `${window.innerWidth}x${window.innerHeight}` });
       const m = milestoneAt(whole);
       if (m) {
         if (m.buzz) navigator.vibrate?.(m.buzz);
@@ -321,6 +321,7 @@ export default function Game() {
     if (timerRef.current) timerRef.current.textContent = formatMs(ms);
     frozenRef.current = ms / 1000;
     runRef.current = null;
+    dlogRunStop();
     setLocalBest(ms);
     setBest((b) => Math.max(b, ms));
     setResult({ ms, previousBest, note, saved });
@@ -343,6 +344,7 @@ export default function Game() {
     }
     if (performance.now() < cooldownUntil.current) return void dlog('down-ignored', { ...info, why: 'cooldown' });
     if (dist > DOT_R) return void dlog('down-ignored', { ...info, why: 'outside dot' });
+    dlogRunStart();
     dlog('down', info);
     e.preventDefault();
     stageRef.current?.setPointerCapture(e.pointerId);
