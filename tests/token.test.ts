@@ -3,7 +3,7 @@ import { signToken, verifyToken, type RunToken } from '../lib/server/token';
 import { cleanName } from '../lib/shared/protocol';
 
 const key = Buffer.from('k'.repeat(48));
-const t: RunToken = { v: 1, sid: 's', uid: null, t0: 1, last: 1, n: 0, prev: [0, 0], pos: [0, 0], ch: 'h', st: { seg: 0, tight: 0, frozen: 0, gliding: 0 } };
+const t: RunToken = { v: 1, sid: 's', uid: null, t0: 1, last: 1, n: 0, prev: [0, 0], pos: [0, 0], ch: 'h' };
 
 describe('run token', () => {
   it('round-trips', () => expect(verifyToken(signToken(t, key), key)).toEqual(t));

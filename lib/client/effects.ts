@@ -4,7 +4,7 @@
  * with time held:
  *   2 min   orbiting sparks
  *   3 min   ripples from the dot
- *   5 min   warm halo, sparks change colour
+ *   5 min   warm halo (CSS, see dotStyle), sparks change colour
  *  10 min   trails, more sparks, the halo slowly cycles its hue
  *  20 min   a soft flash every minute, a rushing star field
  *  60 min   everything at full strength
@@ -78,18 +78,7 @@ export class Effects {
     if (k <= 0) return;
 
     const t = now / 1000;
-    const baseHue = 0 + ramp(s, 600, 3600) * ((t * 12) % 360);
-
-    // halo
-    const halo = ramp(s, 300, 900) * k;
-    if (halo > 0) {
-      const g = ctx.createRadialGradient(dot.x, dot.y, dot.r * 0.5, dot.x, dot.y, Math.max(w, h) * 0.9);
-      g.addColorStop(0, `hsla(${baseHue + 8},90%,50%,${0.22 * halo})`);
-      g.addColorStop(0.4, `hsla(${baseHue + 30},90%,40%,${0.08 * halo})`);
-      g.addColorStop(1, 'hsla(0,0%,0%,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-    }
+    const baseHue = warmHue(s, now);
 
     // star field, rushing outward from the dot
     const starAmt = ramp(s, 1200, 3600) * k;
@@ -170,7 +159,7 @@ export class Effects {
       r: dotR * spread,
       speed: (0.004 + Math.random() * 0.012) * (Math.random() < 0.5 ? 1 : -1),
       size: 0.8 + Math.random() * 1.8,
-      hue: Math.random() * 120 - 40,
+      hue: Math.random() * 90 - 45,
       wobble: Math.random() * Math.PI * 2,
     };
   }
@@ -209,13 +198,22 @@ export function milestoneAt(s: number) {
   return null;
 }
 
-/** CSS custom properties for the dot itself. */
-export function dotStyle(s: number) {
+/**
+ * The colour drifts with time held, but stays warm: it swings between
+ * magenta, red and orange and never leaves the red family.
+ */
+export function warmHue(s: number, now: number) {
+  return ramp(s, 600, 3600) * 40 * Math.sin(now / 2200);
+}
+
+/** CSS custom properties for the dot and the halo behind it. */
+export function dotStyle(s: number, now: number) {
   return {
     ring: ramp(s, 10, 20),
-    glow: ramp(s, 60, 120) * 0.6 + ramp(s, 120, 600) * 0.4,
+    glow: ramp(s, 60, 66) * 0.45 + ramp(s, 66, 600) * 0.55, // a light glow at one minute, growing after
     pulse: 4 - 2.8 * ramp(s, 60, 1800), // seconds per breath
     shimmer: ramp(s, 600, 1200),
-    hue: ramp(s, 1800, 3600),
+    hue: warmHue(s, now),
+    halo: ramp(s, 300, 900),
   };
 }

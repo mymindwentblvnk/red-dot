@@ -2,10 +2,9 @@ import {
   DOT_R, ON_DOT_TOLERANCE, SAMPLE_MS, MAX_SAMPLES,
   type Sample, type Vec, dist, distToSegment,
 } from '../shared/protocol';
-import type { RunStats } from './token';
 
 export type SegmentResult =
-  | { ok: true; n: number; frozen: number; gliding: number; offsetStd: number }
+  | { ok: true; n: number }
   | { ok: false; reason: string };
 
 const ON_PATH = 0.02; // how far the reported dot may sit from its true path (U)
@@ -37,29 +36,11 @@ export function checkSegment(
   const needed = Math.floor(segMs / (SAMPLE_MS * 4));
   if (samples.length < needed) return { ok: false, reason: 'too-few-samples' };
 
-  // Signals for the later cheat review (they do not reject a run):
-  // frozen:    the dot glided between two samples but the finger did not move at all
-  // offsetStd: spread of the finger around the dot centre; a human never tracks perfectly
-  let frozen = 0;
-  let gliding = 0;
-  let sx = 0, sy = 0, sxx = 0, syy = 0;
-  for (let i = 0; i < samples.length; i++) {
-    const [fx, fy, dx, dy] = samples[i];
+  for (const [fx, fy, dx, dy] of samples) {
     const dot: Vec = [dx, dy];
     if (distToSegment(dot, prev, pos) > ON_PATH) return { ok: false, reason: 'dot-off-path' };
     if (dist([fx, fy], dot) > DOT_R * ON_DOT_TOLERANCE) return { ok: false, reason: 'finger-off-dot' };
-    const ox = fx - dx, oy = fy - dy;
-    sx += ox; sy += oy; sxx += ox * ox; syy += oy * oy;
-    if (i > 0) {
-      const [pfx, pfy, pdx, pdy] = samples[i - 1];
-      if (dist([dx, dy], [pdx, pdy]) > 0.002) {
-        gliding++;
-        if (fx === pfx && fy === pfy) frozen++;
-      }
-    }
   }
-  const n = samples.length || 1;
-  const offsetStd = Math.sqrt(Math.max(0, sxx / n - (sx / n) ** 2) + Math.max(0, syy / n - (sy / n) ** 2));
 
   // the finger has to follow the dot's glide
   const move = dist(prev, pos);
@@ -73,7 +54,7 @@ export function checkSegment(
     if (dotProj >= 0.08 && fingerProj < dotProj * 0.5) return { ok: false, reason: 'finger-did-not-follow' };
   }
 
-  return { ok: true, n: samples.length, frozen, gliding, offsetStd };
+  return { ok: true, n: samples.length };
 }
 
 /** Picks the dot's next target: random, within the allowed amplitude and step. */
@@ -93,25 +74,3 @@ export function nextTarget(from: Vec, amplitude: number, maxStep: number, rnd: (
 }
 
 const round = (p: Vec): Vec => [Math.round(p[0] * 1e4) / 1e4, Math.round(p[1] * 1e4) / 1e4];
-
-/** Finger spread below this (in U) counts as machine-like tracking. ~1 px on a phone is 0.003 U. */
-const TIGHT_STD = 0.0025;
-
-export function addSegmentStats(st: RunStats, seg: SegmentResult, moved: boolean): RunStats {
-  if (!seg.ok) return st;
-  return {
-    seg: st.seg + (moved ? 1 : 0),
-    tight: st.tight + (moved && seg.n >= 5 && seg.offsetStd < TIGHT_STD ? 1 : 0),
-    frozen: st.frozen + seg.frozen,
-    gliding: st.gliding + seg.gliding,
-  };
-}
-
-/** Reasons a run looks suspicious, for an admin to review. Empty means nothing stood out. */
-export function suspicion(st: RunStats): string[] {
-  const flags: string[] = [];
-  if (st.seg >= 5 && st.tight / st.seg > 0.5) flags.push('robotic-tracking');
-  if (st.gliding >= 30 && st.frozen / st.gliding > 0.4) flags.push('frozen-finger');
-  return flags;
-}
-

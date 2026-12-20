@@ -10,6 +10,5 @@ initBotId({
     { path: '/api/claim', method: 'POST' },
     { path: '/api/profile', method: 'POST' },
     { path: '/api/admin/players', method: 'POST' },
-    { path: '/api/admin/runs', method: 'POST' },
   ],
 });

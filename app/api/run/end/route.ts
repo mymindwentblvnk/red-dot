@@ -2,7 +2,6 @@ import { FieldValue } from '@google-cloud/firestore';
 import { json, readJson, rejectBots } from '@/lib/server/http';
 import { verifyToken } from '@/lib/server/token';
 import { checkSegment } from '@/lib/server/validate';
-import { storeTrace, suspicion } from '@/lib/server/review';
 import { getDb } from '@/lib/server/db';
 import { addRuns, type PlayerDoc } from '@/lib/server/players';
 import { MAX_GAP_MS, MAX_RUN_MS } from '@/lib/shared/protocol';
@@ -34,8 +33,6 @@ export async function POST(req: Request) {
     reason = 'timeout';
   }
   ms = Math.min(ms, MAX_RUN_MS);
-  storeTrace(t, t.n, now, gap, body.samples, t.prev, t.pos, true);
-  const flags = suspicion(t.st);
 
   const db = getDb();
   const runRef = db.collection('runs').doc(t.sid);
@@ -51,10 +48,6 @@ export async function POST(req: Request) {
         beats: t.n,
         claimHash: t.uid ? null : t.ch,
         cut: reason,
-        stats: t.st,
-        flags,
-        suspect: flags.length > 0,
-        verdict: null,
         at: FieldValue.serverTimestamp(),
       });
       if (t.uid) addRuns(tx, db, t.uid, player, [ms]);

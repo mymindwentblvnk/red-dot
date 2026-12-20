@@ -16,18 +16,7 @@ export type RunToken = {
   prev: Vec; // where the dot glides from in the current segment
   pos: Vec; // where the dot glides to in the current segment
   ch: string; // sha256 of the claim secret, lets an anonymous run be claimed later
-  st: RunStats; // running signals for the cheat review
 };
-
-/** Counters gathered over a run; small enough to travel inside the token. */
-export type RunStats = {
-  seg: number; // segments with drift (the dot moved)
-  tight: number; // drift segments with near-perfect tracking
-  frozen: number; // samples where the dot glided but the finger stood still
-  gliding: number; // samples where the dot glided
-};
-
-export const emptyStats = (): RunStats => ({ seg: 0, tight: 0, frozen: 0, gliding: 0 });
 
 function secret(): Buffer {
   const s = process.env.RUN_SIGNING_SECRET;

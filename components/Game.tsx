@@ -43,6 +43,7 @@ const NOTES: Record<string, string> = {
 export default function Game() {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const haloRef = useRef<HTMLDivElement>(null);
   const dotRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<HTMLDivElement>(null);
   const toastRef = useRef<HTMLDivElement>(null);
@@ -141,12 +142,19 @@ export default function Game() {
       const el = dotRef.current;
       if (el) {
         el.style.transform = `translate(${dot[0] * u}px, ${dot[1] * u}px)`;
-        const st = dotStyle(run ? s : 0);
+        const st = dotStyle(run ? s : 0, now);
         el.style.setProperty('--ring', String(st.ring));
         el.style.setProperty('--glow', String(st.glow));
         el.style.setProperty('--pulse', `${st.pulse}s`);
         el.style.setProperty('--shimmer', String(st.shimmer));
-        el.style.setProperty('--hue', `${Math.round(st.hue * ((now / 40) % 360))}deg`);
+        el.style.setProperty('--hue', `${st.hue.toFixed(1)}deg`);
+        const halo = haloRef.current;
+        if (halo) {
+          halo.style.setProperty('--halo', String(st.halo));
+          halo.style.setProperty('--hx', `${dx}px`);
+          halo.style.setProperty('--hy', `${dy}px`);
+          halo.style.setProperty('--hue', `${st.hue.toFixed(1)}deg`);
+        }
       }
       effectsRef.current?.frame(now, s, { x: dx, y: dy, r: DOT_R * u }, !!run && !run.ending);
     };
@@ -341,6 +349,7 @@ export default function Game() {
 
   return (
     <main className={`app ${holding ? 'is-holding' : ''}`}>
+      <div ref={haloRef} className="halo" aria-hidden />
       <canvas ref={canvasRef} className="fx" aria-hidden />
 
       <header className="chrome top">

@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { json, rejectBots } from '@/lib/server/http';
 import { getUser } from '@/lib/server/auth';
-import { emptyStats, signToken } from '@/lib/server/token';
+import { signToken } from '@/lib/server/token';
 import { hashSecret } from '@/lib/server/players';
 
 export async function POST(req: Request) {
@@ -20,7 +20,6 @@ export async function POST(req: Request) {
     prev: [0, 0],
     pos: [0, 0],
     ch: hashSecret(claimSecret),
-    st: emptyStats(),
   });
   return json({ token, claimSecret, prev: [0, 0], pos: [0, 0] });
 }

@@ -1,8 +1,8 @@
 'use client';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { api, type AdminData, type AdminPlayer, type AdminRun, type Entry, type Profile, type TraceSegment } from '@/lib/client/api';
-import { signIn, signOut, type ProviderId, type User } from '@/lib/client/firebase';
-import { AVATARS, DOT_R, NAME_MAX, cleanName, formatMs } from '@/lib/shared/protocol';
+import { useEffect, useState, type ReactNode } from 'react';
+import { api, type AdminData, type AdminPlayer, type Entry, type Profile } from '@/lib/client/api';
+import { signIn, signOut, type User } from '@/lib/client/firebase';
+import { AVATARS, NAME_MAX, cleanName, formatMs } from '@/lib/shared/protocol';
 
 function Sheet({ children, onClose, label }: { children: ReactNode; onClose?: () => void; label: string }) {
   useEffect(() => {
@@ -31,19 +31,19 @@ const AUTH_ERRORS: Record<string, string> = {
 };
 
 export function SignInSheet({ onClose }: { onClose: () => void }) {
-  const [busy, setBusy] = useState<ProviderId | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  async function go(p: ProviderId) {
-    setBusy(p);
+  async function go() {
+    setBusy(true);
     setError('');
     try {
-      await signIn(p);
+      await signIn();
       onClose();
     } catch (e) {
       const code = (e as { code?: string }).code ?? '';
       setError(AUTH_ERRORS[code] ?? 'Anmeldung fehlgeschlagen.');
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   }
   return (
@@ -54,16 +54,7 @@ export function SignInSheet({ onClose }: { onClose: () => void }) {
         wird übernommen.
       </p>
       <div className="stack">
-        <button className="btn apple" disabled={!!busy} onClick={() => go('apple')}>
-          <svg viewBox="0 0 17 20" width="15" height="18" aria-hidden>
-            <path
-              fill="currentColor"
-              d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.8-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.8 1.2 1.8 2.6 3.1 2.6 1.3-.1 1.7-.8 3.3-.8 1.5 0 1.9.8 3.3.8 1.4 0 2.2-1.2 3.1-2.5 1-1.4 1.3-2.8 1.4-2.8-.1 0-2.7-1-2.7-4.2ZM11.6 3c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5Z"
-            />
-          </svg>
-          Mit Apple anmelden
-        </button>
-        <button className="btn google" disabled={!!busy} onClick={() => go('google')}>
+        <button className="btn google" disabled={busy} onClick={go}>
           <svg viewBox="0 0 18 18" width="17" height="17" aria-hidden>
             <path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.8H9v3.4h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5Z" />
             <path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.5-1.8.9-3.1.9-2.4 0-4.4-1.6-5.1-3.7H.9v2.3A9 9 0 0 0 9 18Z" />
@@ -396,211 +387,10 @@ function PlayersPanel() {
 }
 
 export function AdminSheet({ onClose }: { onClose: () => void }) {
-  const [tab, setTab] = useState<'runs' | 'players'>('runs');
   return (
     <Sheet onClose={onClose} label="Verwaltung">
       <h2>Verwaltung</h2>
-      <div className="tabs">
-        <button className={tab === 'runs' ? 'on' : ''} onClick={() => setTab('runs')}>Läufe</button>
-        <button className={tab === 'players' ? 'on' : ''} onClick={() => setTab('players')}>Spieler</button>
-      </div>
-      {tab === 'runs' ? <RunsPanel /> : <PlayersPanel />}
+      <PlayersPanel />
     </Sheet>
-  );
-}
-
-const FLAG_LABEL: Record<string, string> = {
-  'robotic-tracking': 'Roboterhaft genau',
-  'frozen-finger': 'Finger eingefroren',
-};
-const CUT_LABEL: Record<string, string> = {
-  timeout: 'Zeitüberschreitung',
-  'finger-off-dot': 'Finger neben Punkt',
-  'finger-did-not-follow': 'Finger folgte nicht',
-  'too-few-samples': 'Zu wenige Messpunkte',
-  'dot-off-path': 'Punkt falsch',
-};
-
-function RunsPanel() {
-  const [filter, setFilter] = useState<'suspect' | 'top' | 'recent'>('suspect');
-  const [runs, setRuns] = useState<AdminRun[] | null>(null);
-  const [error, setError] = useState('');
-  const [open, setOpen] = useState<AdminRun | null>(null);
-
-  const load = (f = filter) => {
-    setRuns(null);
-    api.adminRuns(f).then(
-      (r) => setRuns(r.runs),
-      () => setError('Konnte nicht geladen werden.'),
-    );
-  };
-  useEffect(() => load(filter), [filter]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  if (open) {
-    return (
-      <RunReview
-        run={open}
-        onBack={() => setOpen(null)}
-        onDone={() => {
-          setOpen(null);
-          load();
-        }}
-      />
-    );
-  }
-
-  return (
-    <>
-      <div className="chips">
-        {(['suspect', 'top', 'recent'] as const).map((f) => (
-          <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>
-            {f === 'suspect' ? 'Verdächtig' : f === 'top' ? 'Längste' : 'Neueste'}
-          </button>
-        ))}
-      </div>
-      {error && <p className="error">{error}</p>}
-      {!runs && !error && <p className="muted">Lädt …</p>}
-      {runs?.length === 0 && <p className="muted">Keine Läufe.</p>}
-      <ol className="board admin">
-        {runs?.map((r) => (
-          <li key={r.sid} className={r.verdict === 'cheat' ? 'banned' : ''} onClick={() => setOpen(r)}>
-            <div className="row">
-              <span className="who">
-                <span className="e">{r.emoji ?? '·'}</span>
-                <span className="n">{r.name ?? (r.uid ? 'ohne Namen' : 'anonym')}</span>
-              </span>
-              <span className="ms">{formatMs(r.ms)}</span>
-            </div>
-            {(r.flags.length > 0 || r.verdict) && (
-              <div className="flags">
-                {r.flags.map((f) => <span key={f} className="flag">{FLAG_LABEL[f] ?? f}</span>)}
-                {r.verdict && <span className={`flag ${r.verdict}`}>{r.verdict === 'cheat' ? 'Betrug' : 'Geprüft'}</span>}
-              </div>
-            )}
-          </li>
-        ))}
-      </ol>
-    </>
-  );
-}
-
-/** Replays a stored run: the dot's path in red, the finger in white. */
-function RunReview({ run, onBack, onDone }: { run: AdminRun; onBack: () => void; onDone: () => void }) {
-  const [segments, setSegments] = useState<TraceSegment[] | null>(null);
-  const [error, setError] = useState('');
-  const [pos, setPos] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const canvas = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    api.adminTrace(run.sid).then(
-      (r) => setSegments(r.segments),
-      () => setError('Spur konnte nicht geladen werden.'),
-    );
-  }, [run.sid]);
-
-  // all samples in order: [fx, fy, dx, dy]
-  const samples = useMemo(() => {
-    const out: number[][] = [];
-    for (const seg of segments ?? []) for (let i = 0; i + 3 < seg.s.length; i += 4) out.push(seg.s.slice(i, i + 4));
-    return out;
-  }, [segments]);
-
-  useEffect(() => {
-    if (!playing) return;
-    const id = setInterval(() => setPos((p) => (p + 1 >= samples.length ? (setPlaying(false), p) : p + 1)), 50);
-    return () => clearInterval(id);
-  }, [playing, samples.length]);
-
-  useEffect(() => {
-    const c = canvas.current;
-    if (!c || samples.length === 0) return;
-    const dpr = window.devicePixelRatio || 1;
-    const size = c.clientWidth;
-    c.width = c.height = size * dpr;
-    const ctx = c.getContext('2d')!;
-    ctx.scale(dpr, dpr);
-    const scale = size / 1.0; // shows -0.5..0.5 U
-    const X = (v: number) => size / 2 + v * scale;
-    ctx.clearRect(0, 0, size, size);
-    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-    ctx.strokeRect(0.5, 0.5, size - 1, size - 1);
-    const path = (ix: number, iy: number, colour: string, upTo: number) => {
-      ctx.strokeStyle = colour;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      samples.slice(0, upTo + 1).forEach((s, i) => (i ? ctx.lineTo(X(s[ix]), X(s[iy])) : ctx.moveTo(X(s[ix]), X(s[iy]))));
-      ctx.stroke();
-    };
-    path(2, 3, 'rgba(255,59,48,0.55)', samples.length - 1);
-    path(0, 1, 'rgba(255,255,255,0.35)', pos);
-    const cur = samples[Math.min(pos, samples.length - 1)];
-    ctx.fillStyle = 'rgba(255,59,48,0.35)';
-    ctx.beginPath();
-    ctx.arc(X(cur[2]), X(cur[3]), DOT_R * scale, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(X(cur[0]), X(cur[1]), 3, 0, Math.PI * 2);
-    ctx.fill();
-  }, [samples, pos]);
-
-  async function rule(verdict: 'cheat' | 'ok') {
-    if (verdict === 'cheat' && !confirm('Lauf als Betrug werten? Er zählt dann nicht mehr für die Bestzeit.')) return;
-    setBusy(true);
-    try {
-      await api.adminVerdict(run.sid, verdict);
-      onDone();
-    } catch {
-      setError('Aktion fehlgeschlagen.');
-      setBusy(false);
-    }
-  }
-
-  const st = run.stats;
-  return (
-    <>
-      <button className="link small back" onClick={onBack}>← Zurück</button>
-      <div className="review-head">
-        <span className="e">{run.emoji ?? '·'}</span>
-        <span className="n">{run.name ?? (run.uid ? 'ohne Namen' : 'anonym')}</span>
-        <span className="ms">{formatMs(run.ms)}</span>
-      </div>
-      <p className="fine">
-        {run.at ? new Date(run.at).toLocaleString('de-DE') : ''} · {run.beats} Heartbeats
-        {run.cut ? ` · gekürzt: ${CUT_LABEL[run.cut] ?? run.cut}` : ''}
-        {st && st.seg > 0 ? ` · präzise ${Math.round((st.tight / st.seg) * 100)} %` : ''}
-        {st && st.gliding > 0 ? ` · eingefroren ${Math.round((st.frozen / st.gliding) * 100)} %` : ''}
-      </p>
-      {error && <p className="error">{error}</p>}
-      {!segments && !error && <p className="muted">Lädt Spur …</p>}
-      {segments && samples.length === 0 && <p className="muted">Keine Spur gespeichert.</p>}
-      {samples.length > 0 && (
-        <>
-          <canvas ref={canvas} className="trace" />
-          <div className="scrub">
-            <button className="play" onClick={() => setPlaying((p) => !p)} aria-label="Abspielen">
-              {playing ? '❚❚' : '▶'}
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={samples.length - 1}
-              value={pos}
-              onChange={(e) => {
-                setPlaying(false);
-                setPos(Number(e.target.value));
-              }}
-            />
-          </div>
-          <p className="fine">Rot: Bahn des Punkts. Weiß: Finger. Bei einem Menschen zittert die weiße Linie leicht um die rote.</p>
-        </>
-      )}
-      <div className="stack two">
-        <button className="btn" disabled={busy} onClick={() => rule('ok')}>Unbedenklich</button>
-        <button className="btn primary" disabled={busy} onClick={() => rule('cheat')}>Betrug</button>
-      </div>
-    </>
   );
 }

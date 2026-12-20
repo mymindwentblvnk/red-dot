@@ -74,22 +74,3 @@ describe('nextTarget', () => {
   });
 });
 
-describe('cheat review signals', async () => {
-  const { addSegmentStats, suspicion } = await import('../lib/server/validate');
-  const run = (jitter: number, frozenFinger = false) => {
-    let st = { seg: 0, tight: 0, frozen: 0, gliding: 0 };
-    let p: Vec = [0, 0];
-    for (let i = 0; i < 20; i++) {
-      const next: Vec = [Math.cos(i) * 0.2, Math.sin(i) * 0.2];
-      let samples = follow(p, next, 20, jitter);
-      if (frozenFinger) samples = samples.map((s, k) => (k % 2 ? [samples[k - 1][0], samples[k - 1][1], s[2], s[3]] : s));
-      const seg = checkSegment(samples, p, next, 2100, true);
-      st = addSegmentStats(st, seg, true);
-      p = next;
-    }
-    return suspicion(st);
-  };
-  it('does not flag a jittery human', () => expect(run(0.02)).toEqual([]));
-  it('flags machine-perfect tracking', () => expect(run(0)).toContain('robotic-tracking'));
-  it('flags a finger that freezes while the dot glides', () => expect(run(0.02, true)).toContain('frozen-finger'));
-});
