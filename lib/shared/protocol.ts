@@ -24,7 +24,7 @@ export const MAX_RUN_MS = 24 * 60 * 60 * 1000;
 /* ---------- Offline runs ---------- */
 
 /** Start permits the app keeps for offline play, and how often it tops them up. */
-export const OFFLINE_TOKENS = 5;
+export const OFFLINE_TOKENS = 50;
 /** The app starts an offline run only with a permit younger than this; the server issues them with this expiry. */
 export const OFFLINE_TOKEN_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 /** An offline run can be uploaded this long after its permit was issued. */
