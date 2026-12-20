@@ -362,6 +362,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .board .rank { width: 1.6rem; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.86rem; }
 .board .who { flex: 1; display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
 .board .e { font-size: 1.3rem; }
+/* fixed, centred emoji column so the names start at the same x */
+.board .e, .frow .e { flex: none; width: 1.9rem; line-height: 1; text-align: center; }
+.menu .mi svg { display: block; }
+.menu button > span:last-child { line-height: 1.2; }
 .board .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board .ms { font-variant-numeric: tabular-nums; font-weight: 300; }
 .board.admin li { flex-direction: column; align-items: stretch; gap: 0.6rem; cursor: pointer; }
