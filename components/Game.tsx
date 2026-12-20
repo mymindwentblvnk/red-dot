@@ -590,7 +590,7 @@ export default function Game() {
                 Anmelden und Zeit speichern
               </button>
             )}
-            {user && profile?.rank && <p className="note">Platz {profile.rank} der Bestenliste</p>}
+            {user && isRecord && profile?.rank && <p className="note">Platz {profile.rank} der Bestenliste</p>}
           </div>
         )}
       </footer>
