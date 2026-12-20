@@ -199,6 +199,19 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   font-weight: 500;
 }
 
+.top-actions { display: flex; align-items: center; gap: 0.4rem; }
+.signin-pill {
+  height: 2.2rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.signin-pill:active { opacity: 0.8; }
+
 .burger {
   width: 2.6rem; height: 2.6rem;
   display: grid; place-items: center;

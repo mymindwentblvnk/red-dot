@@ -395,9 +395,16 @@ export default function Game() {
           )}
         </div>
         {authReady && (
-          <button className="burger" onClick={() => setSheet('menu')} aria-label="Menü">
-            {user && profile?.emoji ? <span className="burger-emoji">{profile.emoji}</span> : <span className="lines" />}
-          </button>
+          <div className="top-actions">
+            {!user && (
+              <button className="signin-pill" onClick={() => setSheet('signin')}>
+                Anmelden
+              </button>
+            )}
+            <button className="burger" onClick={() => setSheet('menu')} aria-label="Menü">
+              {user && profile?.emoji ? <span className="burger-emoji">{profile.emoji}</span> : <span className="lines" />}
+            </button>
+          </div>
         )}
       </header>
 
