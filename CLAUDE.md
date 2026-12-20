@@ -11,7 +11,7 @@ Mobile web game: hold the red dot as long as you can. Next.js 16 (App Router) on
 - The repo is public. `lib/config.ts` holds only public identifiers (Firebase web config, GCP project/pool names).
 - Vercel functions reach Firestore with Workload Identity Federation (Vercel OIDC -> `reddot-runtime` service account). No key files.
 - GitHub Actions reach Firebase the same way (GitHub OIDC -> `reddot-deployer`).
-- Vercel env: `RUN_SIGNING_SECRET` (sensitive, signs run tokens), `ADMIN_EMAIL` (the admin's verified Google e-mail).
+- Vercel env: `RUN_SIGNING_SECRET` (sensitive, signs run tokens), `ADMIN_EMAIL` (the admin's verified Google e-mail), `NEXT_PUBLIC_FIREBASE_API_KEY` (public Firebase web key, kept out of the repo; restricted in GCP to Identity Toolkit + Secure Token and to the app's websites as referrers).
 - GitHub: secret `VERCEL_TOKEN`; variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`.
 
 ## Human detection (see `lib/shared/protocol.ts`, `lib/server/validate.ts`)
