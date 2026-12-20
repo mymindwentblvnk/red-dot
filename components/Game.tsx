@@ -52,6 +52,10 @@ export default function Game() {
   const frozenRef = useRef(0); // seconds shown after a run ends
   const geo = useRef({ cx: 0, cy: 0, u: 0 });
   const cooldownUntil = useRef(0);
+  // Screen Wake Lock: a still finger does not count as activity, so without
+  // it the display could switch off mid-run and end the run
+  const wakeLock = useRef<WakeLockSentinel | null>(null);
+  const wantWake = useRef(false);
 
   const [phase, setPhase] = useState<Phase>('idle');
   const [result, setResult] = useState<Result | null>(null);
@@ -241,6 +245,7 @@ export default function Game() {
     setResult(null);
     setPhase('holding');
     navigator.vibrate?.(8);
+    void keepAwake();
   }
 
   function scheduleBeat(run: Run) {
@@ -262,11 +267,36 @@ export default function Game() {
     }, BEAT_MS);
   }
 
+  /** Asks the browser to keep the screen on. Silently does nothing where unsupported. */
+  async function keepAwake() {
+    wantWake.current = true;
+    if (wakeLock.current || !('wakeLock' in navigator)) return;
+    try {
+      const lock = await navigator.wakeLock.request('screen');
+      // the run may already be over by the time the lock arrives
+      if (!wantWake.current) return void lock.release();
+      wakeLock.current = lock;
+      lock.addEventListener('release', () => {
+        if (wakeLock.current === lock) wakeLock.current = null;
+      });
+    } catch {
+      /* denied, e.g. battery saver: the run continues without it */
+    }
+  }
+
+  function letSleep() {
+    wantWake.current = false;
+    const lock = wakeLock.current;
+    wakeLock.current = null;
+    void lock?.release().catch(() => {});
+  }
+
   async function finish(reason: 'released' | 'lost' | 'hidden' | 'network' | 'rejected') {
     const run = runRef.current;
     if (!run || run.ending) return;
     run.ending = true;
     if (run.beatTimer) clearTimeout(run.beatTimer);
+    letSleep();
     const localMs = performance.now() - run.startedAt;
     frozenRef.current = localMs / 1000;
     cooldownUntil.current = performance.now() + 700;
