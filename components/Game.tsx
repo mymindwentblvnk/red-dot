@@ -127,7 +127,9 @@ export default function Game() {
 
       const dot: Vec = [0, 0]; // the dot rests in the centre
       let s = frozenRef.current;
-      if (run) {
+      if (run?.ending) {
+        s = frozenRef.current; // released: the display stops while the server confirms the time
+      } else if (run) {
         const ms = now - run.startedAt;
         s = ms / 1000;
         if (timerRef.current) timerRef.current.textContent = formatMs(ms);
@@ -293,6 +295,7 @@ export default function Game() {
     letSleep();
     const localMs = performance.now() - run.startedAt;
     frozenRef.current = localMs / 1000;
+    if (timerRef.current) timerRef.current.textContent = formatMs(localMs);
     cooldownUntil.current = performance.now() + 700;
     setPhase('result');
     const user = userRef.current;
