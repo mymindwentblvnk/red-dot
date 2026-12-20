@@ -16,7 +16,7 @@ Mobile web game: hold the red dot as long as you can. Next.js 16 (App Router) on
 
 ## Human detection (see `lib/shared/protocol.ts`, `lib/server/validate.ts`)
 The game only checks live that a human is holding the dot. Finger positions are not stored.
-1. Server time only: a run is a chain of HMAC-signed tokens (`/api/run/start` -> `/beat` every 2 s -> `/end`). A heartbeat later than 4.5 s ends the run at the last valid beat.
+1. Server time only: a run is a chain of HMAC-signed tokens (`/api/run/start` -> `/beat` every 5 s -> `/end`). A heartbeat later than 8 s ends the run at the last valid beat. Heartbeats never touch Firestore; each one is a Vercel function call, so `BEAT_MS` sets the cost of a run.
 2. Presence check: after 20 s the dot drifts to server-chosen random targets, further than its own radius. Finger samples must stay on the dot and follow it, so a weight or a fixed stylus fails.
 3. Only trusted pointer events (`isTrusted`), a single pointer, and the tab must stay visible.
 4. Vercel BotID on every write endpoint.
@@ -26,6 +26,7 @@ The game only checks live that a human is holding the dot. Finger positions are 
 - `runs/{sid}`: uid | null, ms, beats, cut (why the last seconds did not count), claimHash (anonymous runs)
 - `players/{uid}`: name, emoji, bestMs, runs, totalMs, banned
 - `names/{lowercase name}`: uid (unique names)
+- `meta/leaderboard`: the top 100 as one document, so the leaderboard costs one read. Updated in transactions when a named player sets a new best, claims runs or renames; rebuilt from `players` after admin actions or if missing (`lib/server/board.ts`).
 
 Admin (menu -> Verwaltung, only for `ADMIN_EMAIL`): hide/unhide players, reset a name, reset a best time.
 

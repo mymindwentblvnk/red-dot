@@ -2,6 +2,7 @@ import { FieldValue } from '@google-cloud/firestore';
 import { json, readJson, rejectBots } from '@/lib/server/http';
 import { getUser, isAdmin } from '@/lib/server/auth';
 import { getDb } from '@/lib/server/db';
+import { rebuildBoard } from '@/lib/server/board';
 
 /** Admin only: every player, including hidden ones, plus totals. */
 export async function GET(req: Request) {
@@ -65,5 +66,7 @@ export async function POST(req: Request) {
     if ((e as { status?: number }).status === 404) return 'not-found';
     throw e;
   });
+  // someone just outside the top 100 may move up, so rebuild instead of patching
+  await rebuildBoard(db);
   return json({ ok: true });
 }

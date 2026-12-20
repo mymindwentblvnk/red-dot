@@ -10,16 +10,19 @@
 export const DOT_R = 0.2;
 /** A finger may sit this far from the dot centre (in dot radii) and still count as "on" the dot. */
 export const ON_DOT_TOLERANCE = 1.2;
-/** Client sends a heartbeat this often while holding. */
-export const BEAT_MS = 2000;
+/**
+ * Client sends a heartbeat this often while holding. Every heartbeat is a
+ * function call, so this interval sets what a run costs on Vercel.
+ */
+export const BEAT_MS = 5000;
 /** The server rejects a heartbeat that arrives later than this after the previous one. */
-export const MAX_GAP_MS = 4500;
+export const MAX_GAP_MS = 8000;
 /** Client takes a finger sample this often. */
 export const SAMPLE_MS = 100;
-/** Max samples accepted per heartbeat. */
-export const MAX_SAMPLES = 80;
-/** Duration of the dot's glide from one target to the next. */
-export const GLIDE_MS = 1500;
+/** Max samples accepted per heartbeat (MAX_GAP_MS / SAMPLE_MS, with room). */
+export const MAX_SAMPLES = 100;
+/** Duration of the dot's glide from one target to the next; it rests for the rest of the beat. */
+export const GLIDE_MS = 3500;
 /** The dot starts to wander after this many seconds. */
 export const DRIFT_START_S = 20;
 /** Runs longer than this are rejected outright (sanity bound). */

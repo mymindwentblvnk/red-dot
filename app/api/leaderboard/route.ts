@@ -1,12 +1,12 @@
 import { json } from '@/lib/server/http';
 import { getDb } from '@/lib/server/db';
+import { boardEntries, boardRef, rebuildBoard } from '@/lib/server/board';
 
+/** The top 100, from a single document: one read per request, cached briefly at the edge. */
 export async function GET() {
-  const snap = await getDb().collection('players').orderBy('bestMs', 'desc').limit(150).get();
-  const entries = snap.docs
-    .map((d) => d.data())
-    .filter((p) => p.name && p.emoji && p.bestMs > 0 && !p.banned)
-    .slice(0, 100)
-    .map((p) => ({ name: p.name as string, emoji: p.emoji as string, ms: p.bestMs as number }));
+  const db = getDb();
+  const snap = await boardRef(db).get();
+  const board = snap.exists ? boardEntries(snap) : await rebuildBoard(db);
+  const entries = board.map(({ name, emoji, ms }) => ({ name, emoji, ms }));
   return json({ entries }, 200, { 'cache-control': 'public, s-maxage=10, stale-while-revalidate=30' });
 }

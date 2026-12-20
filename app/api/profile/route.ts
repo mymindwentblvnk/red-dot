@@ -3,6 +3,7 @@ import { json, readJson, rejectBots } from '@/lib/server/http';
 import { getUser, isAdmin } from '@/lib/server/auth';
 import { getDb } from '@/lib/server/db';
 import type { PlayerDoc } from '@/lib/server/players';
+import { boardRef, updateBoard } from '@/lib/server/board';
 import { AVATARS, cleanName } from '@/lib/shared/protocol';
 
 export async function GET(req: Request) {
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
     await db.runTransaction(async (tx) => {
       const playerRef = db.collection('players').doc(user.uid);
       const nameRef = db.collection('names').doc(key);
-      const [playerSnap, nameSnap] = await tx.getAll(playerRef, nameRef);
+      const [playerSnap, nameSnap, boardSnap] = await tx.getAll(playerRef, nameRef, boardRef(db));
       if (nameSnap.exists && nameSnap.get('uid') !== user.uid) throw new Error('name-taken');
       const old = playerSnap.get('name') as string | undefined;
       const oldKey = old?.toLocaleLowerCase('de');
@@ -67,6 +68,9 @@ export async function POST(req: Request) {
         },
         { merge: true },
       );
+      // a new name or emoji shows on the leaderboard right away
+      const p = playerSnap.data() as PlayerDoc | undefined;
+      updateBoard(tx, db, boardSnap, { uid: user.uid, ...p, name, emoji: emoji as string });
     });
   } catch (e) {
     if ((e as Error).message === 'name-taken') return json({ error: 'name-taken' }, 409);

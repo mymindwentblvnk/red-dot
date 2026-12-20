@@ -4,6 +4,7 @@ import { verifyToken } from '@/lib/server/token';
 import { checkSegment } from '@/lib/server/validate';
 import { getDb } from '@/lib/server/db';
 import { addRuns, type PlayerDoc } from '@/lib/server/players';
+import { boardRef, updateBoard } from '@/lib/server/board';
 import { MAX_GAP_MS, MAX_RUN_MS } from '@/lib/shared/protocol';
 
 export async function POST(req: Request) {
@@ -42,6 +43,8 @@ export async function POST(req: Request) {
     await db.runTransaction(async (tx) => {
       const player = playerRef ? ((await tx.get(playerRef)).data() as PlayerDoc | undefined) : undefined;
       previousBest = player?.bestMs ?? 0;
+      // the board is only read when it can change: a new personal best of a named player
+      const board = t.uid && player?.name && ms > previousBest ? await tx.get(boardRef(db)) : null;
       tx.create(runRef, {
         uid: t.uid,
         ms,
@@ -51,6 +54,7 @@ export async function POST(req: Request) {
         at: FieldValue.serverTimestamp(),
       });
       if (t.uid) addRuns(tx, db, t.uid, player, [ms]);
+      if (t.uid && board) updateBoard(tx, db, board, { uid: t.uid, ...player, bestMs: ms });
     });
   } catch (e) {
     if ((e as { code?: number }).code === 6) return json({ error: 'already-ended' }, 409);

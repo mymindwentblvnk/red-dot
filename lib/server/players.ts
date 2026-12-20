@@ -10,6 +10,7 @@ export type PlayerDoc = {
   bestMs: number;
   runs: number;
   totalMs: number;
+  banned?: boolean;
 };
 
 /** Adds finished runs to a player's record inside a transaction (reads must already be done). */

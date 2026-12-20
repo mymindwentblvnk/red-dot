@@ -2,6 +2,7 @@ import { json, readJson, rejectBots } from '@/lib/server/http';
 import { getUser } from '@/lib/server/auth';
 import { getDb } from '@/lib/server/db';
 import { addRuns, hashSecret, type PlayerDoc } from '@/lib/server/players';
+import { boardRef, updateBoard } from '@/lib/server/board';
 
 /** Moves runs played without an account to the signed-in player. */
 export async function POST(req: Request) {
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
     claimed.length = 0;
     const refs = items.map((i) => db.collection('runs').doc(i.sid));
     const playerRef = db.collection('players').doc(user.uid);
-    const [playerSnap, ...snaps] = await tx.getAll(playerRef, ...refs);
+    const [playerSnap, boardSnap, ...snaps] = await tx.getAll(playerRef, boardRef(db), ...refs);
     const msList: number[] = [];
     snaps.forEach((snap, i) => {
       const run = snap.data();
@@ -37,7 +38,12 @@ export async function POST(req: Request) {
       msList.push(run.ms as number);
       claimed.push(items[i].sid);
     });
-    addRuns(tx, db, user.uid, playerSnap.data() as PlayerDoc | undefined, msList);
+    const player = playerSnap.data() as PlayerDoc | undefined;
+    addRuns(tx, db, user.uid, player, msList);
+    if (msList.length) {
+      const bestMs = Math.max(player?.bestMs ?? 0, ...msList);
+      updateBoard(tx, db, boardSnap, { uid: user.uid, ...player, bestMs });
+    }
   });
   return json({ claimed });
 }

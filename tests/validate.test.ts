@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { checkSegment, nextTarget } from '../lib/server/validate';
-import { DOT_R, MAX_STEP, driftAmplitude, type Sample, type Vec } from '../lib/shared/protocol';
+import {
+  BEAT_MS, DOT_R, MAX_GAP_MS, MAX_SAMPLES, MAX_STEP, SAMPLE_MS, driftAmplitude, type Sample, type Vec,
+} from '../lib/shared/protocol';
 
 /** Samples of a finger that follows the dot from prev to pos, with a little tremor. */
 function follow(prev: Vec, pos: Vec, n = 20, jitter = 0.01): Sample[] {
@@ -15,6 +17,17 @@ function follow(prev: Vec, pos: Vec, n = 20, jitter = 0.01): Sample[] {
 describe('checkSegment', () => {
   it('accepts a finger that follows the dot', () => {
     expect(checkSegment(follow([0, 0], [0.2, 0.1]), [0, 0], [0.2, 0.1], 2100, false).ok).toBe(true);
+  });
+
+  it('accepts a full 5 s heartbeat at the nominal sample rate', () => {
+    const n = Math.round(BEAT_MS / SAMPLE_MS);
+    expect(checkSegment(follow([0, 0], [0.2, 0.1], n), [0, 0], [0.2, 0.1], BEAT_MS + 300, false).ok).toBe(true);
+  });
+
+  it('accepts the samples of the longest allowed gap', () => {
+    const n = Math.floor(MAX_GAP_MS / SAMPLE_MS);
+    expect(n).toBeLessThanOrEqual(MAX_SAMPLES);
+    expect(checkSegment(follow([0, 0], [0.2, 0.1], n), [0, 0], [0.2, 0.1], MAX_GAP_MS, false).ok).toBe(true);
   });
 
   it('rejects a finger that stays put while the dot moves away (weight on the screen)', () => {

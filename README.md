@@ -57,4 +57,6 @@ Danach meldet sich das Spiel jede volle Stunde.
 - **Mit Konto:** Beim ersten Login wählst du einen Namen und ein Emoji als Avatar. Damit erscheinst du in der Bestenliste.
 - **Nur Menschen:** Ab 20 Sekunden wandert der Punkt langsam, und dein Finger muss ihm folgen. Ein Gewicht oder ein fest liegender Stift auf dem Display fällt so auf. Die Zeit misst allein der Server.
 
+**Als App installieren:** Auf dem iPhone in Safari „Teilen → Zum Home-Bildschirm“, auf Android im Chrome-Menü „App installieren“. Das Spiel startet dann im Vollbild mit eigenem Icon.
+
 Technik, Menscherkennung und Deployment: [CLAUDE.md](CLAUDE.md).
