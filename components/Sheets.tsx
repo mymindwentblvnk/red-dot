@@ -607,7 +607,7 @@ export function DiagSheet({ signedIn, onClose }: { signedIn: boolean; onClose: (
     <Sheet onClose={onClose} label="Problem melden">
       <h2>Problem melden</h2>
       <p className="muted">
-        Der Bericht hält technische Ereignisse der letzten 10 Läufe fest (Berührungen, App-Wechsel, Verbindung). Es enthält keine Namen und wird nur gesendet, wenn du auf „An Admin senden“ tippst. Dann sieht der Admin, von wem es kommt.
+        Der Bericht hält technische Ereignisse aus Red Dot fest, nämlich die letzten 10 Läufe (Berührungen auf dem Punkt, Verbindung, ob die App im Vordergrund war) und Geräteinfos, die jede Webseite sieht (Browser, Bildschirmgröße). Nichts aus anderen Tabs oder Apps, auch nicht, wohin du gewechselt bist. Er enthält keine Namen und wird nur gesendet, wenn du auf „An Admin senden“ tippst. Dann sieht der Admin, von wem er kommt.
         Tritt ein Problem auf, etwa ein abgebrochener Lauf, öffne direkt danach diese Seite und sende den Bericht an den Admin.
       </p>
       <textarea ref={box} className="logbox" readOnly value={text} spellCheck={false} />

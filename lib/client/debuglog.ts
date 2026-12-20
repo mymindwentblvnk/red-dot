@@ -51,9 +51,17 @@ export function dlogRunStop() {
   flushLog();
 }
 
+/** Whatever is logged is cut to a short plain string without links, so no foreign text can slip in. */
+const scrub = (v: string) => v.replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[link]').slice(0, 200);
+
 export function dlog(event: string, data?: Record<string, unknown> | string) {
   const st = load();
-  const d = data === undefined ? undefined : typeof data === 'string' ? data : JSON.stringify(data);
+  const d =
+    data === undefined
+      ? undefined
+      : typeof data === 'string'
+        ? scrub(data)
+        : scrub(JSON.stringify(data, (_k, v) => (typeof v === 'string' ? scrub(v) : v)));
   const entry: Entry = [Date.now(), event, d];
   const run = active ? st.runs[st.runs.length - 1] : undefined;
   if (run) {
@@ -79,14 +87,12 @@ export function clearLog() {
 
 /** The whole log as text, with a header describing the device. */
 export function logText(): string {
-  const nav = navigator as Navigator & { userAgentData?: { brands?: { brand: string; version: string }[]; mobile?: boolean; platform?: string } };
+  // Only Red Dot's own events plus what every website sees anyway (browser, screen, touch). Nothing about other tabs or apps.
   const head = [
     `Red Dot Problembericht, erstellt ${new Date().toISOString()}`,
     `UA: ${navigator.userAgent}`,
-    `Brands: ${nav.userAgentData?.brands?.map((b) => `${b.brand} ${b.version}`).join(', ') ?? '-'}`,
     `Bildschirm: ${screen.width}x${screen.height}, Fenster: ${window.innerWidth}x${window.innerHeight}, dpr ${window.devicePixelRatio}`,
-    `Touchpunkte max: ${navigator.maxTouchPoints}, PointerEvents: ${'PointerEvent' in window}, WakeLock: ${'wakeLock' in navigator}`,
-    `Standalone (installiert): ${window.matchMedia('(display-mode: standalone)').matches}, Online: ${navigator.onLine}`,
+    `Touchpunkte max: ${navigator.maxTouchPoints}, WakeLock: ${'wakeLock' in navigator}, installiert (Standalone): ${window.matchMedia('(display-mode: standalone)').matches}`,
     '',
   ];
   const fmt = (list: Entry[], t0: number) =>

@@ -226,7 +226,7 @@ export default function Game() {
         scheduleBeat(run);
       },
       (err) => {
-        dlog('api-start FAILED', { error: (err as Error).message, status: (err as { status?: number }).status });
+        dlog('api-start FAILED', { error: (err as Error).name, status: (err as { status?: number }).status });
         void finish('network');
       },
     );
@@ -250,7 +250,7 @@ export default function Game() {
       } catch (err) {
         // the server answered but did not accept the heartbeat: that is not a network problem
         const status = (err as { status?: number }).status;
-        dlog('api-beat FAILED', { error: (err as Error).message, status });
+        dlog('api-beat FAILED', { error: (err as Error).name, status });
         void finish(status && status < 500 ? 'rejected' : 'network');
       }
     }, BEAT_MS);
@@ -271,7 +271,7 @@ export default function Game() {
         if (wakeLock.current === lock) wakeLock.current = null;
       });
     } catch (err) {
-      dlog('wakelock denied', (err as Error).message);
+      dlog('wakelock denied', (err as Error).name);
       /* denied, e.g. battery saver: the run continues without it */
     }
   }
@@ -314,7 +314,7 @@ export default function Game() {
         if (user) previousBest = Math.max(previousBest, r.previousBest);
         if (!user && run.claimSecret) addRun({ sid: r.sid, secret: run.claimSecret, ms, at: Date.now() });
       } catch (err) {
-        dlog('api-end FAILED', { error: (err as Error).message, status: (err as { status?: number }).status });
+        dlog('api-end FAILED', { error: (err as Error).name, status: (err as { status?: number }).status });
         note = NOTES.network;
       }
     }
@@ -371,7 +371,7 @@ export default function Game() {
       if (document.visibilityState === 'hidden') void finish('hidden');
     };
     const blur = () => {
-      dlog('window blur', { active: document.activeElement?.tagName });
+      dlog('window blur');
       void finish('hidden');
     };
     const note = (name: string) => () => dlog(name, { win: `${window.innerWidth}x${window.innerHeight}` });
