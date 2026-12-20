@@ -57,7 +57,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 }
 
 .dot {
-  --ring: 0; --glow: 0; --pulse: 4s; --shimmer: 0; --hue: 0deg;
+  --ring: 0; --glow: 0; --pulse: 4s; --shimmer: 0; --hue: 0deg; --gold: 0;
   position: absolute;
   width: calc(var(--u) * 0.4);
   height: calc(var(--u) * 0.4);
@@ -65,7 +65,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   background: radial-gradient(circle at 38% 32%, #ff6b5f 0%, var(--red) 46%, #d91e14 100%);
   filter: hue-rotate(var(--hue));
   box-shadow:
+    0 0 0 calc(var(--u) * 0.006) rgba(255, 200, 90, calc(var(--gold) * 0.95)),
     0 0 0 calc(var(--u) * 0.012) rgba(255, 59, 48, calc(var(--ring) * 0.18)),
+    0 0 calc(var(--u) * 0.06) rgba(255, 190, 80, calc(var(--gold) * 0.5)),
     0 0 calc(var(--u) * 0.08 * var(--glow)) calc(var(--u) * 0.02 * var(--glow)) rgba(255, 70, 55, calc(var(--glow) * 0.75)),
     0 0 calc(var(--u) * 0.3 * var(--glow)) rgba(255, 40, 30, calc(var(--glow) * 0.45));
   will-change: transform;
@@ -82,6 +84,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   opacity: 0.0;
 }
 .is-holding .dot::before { animation-duration: var(--pulse); opacity: 1; }
+.is-holding .dot.beat::before { animation: heartbeat 1.15s ease-in-out infinite; }
 
 .dot::after {
   /* shimmer, appears after 10 minutes */
@@ -98,6 +101,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .app:not(.is-holding) .dot { animation: idle 3.2s ease-in-out infinite; }
 
 @keyframes breathe { 50% { transform: scale(1.035); } }
+@keyframes heartbeat {
+  0%, 45%, 100% { transform: scale(1); }
+  12% { transform: scale(1.07); }
+  24% { transform: scale(1.01); }
+  32% { transform: scale(1.05); }
+}
 @keyframes idle { 50% { scale: 0.97; } }
 @keyframes spin { to { transform: rotate(1turn); } }
 
@@ -123,10 +132,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   opacity: 0;
   pointer-events: none;
 }
-.toast.show { animation: toast 2.6s ease forwards; }
+.toast.show { animation: toast 4.5s ease forwards; }
 @keyframes toast {
   0% { opacity: 0; transform: translateY(6px); }
-  15%, 70% { opacity: 1; transform: none; }
+  8%, 80% { opacity: 1; transform: none; }
   100% { opacity: 0; }
 }
 

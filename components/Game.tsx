@@ -148,6 +148,8 @@ export default function Game() {
         el.style.setProperty('--pulse', `${st.pulse}s`);
         el.style.setProperty('--shimmer', String(st.shimmer));
         el.style.setProperty('--hue', `${st.hue.toFixed(1)}deg`);
+        el.style.setProperty('--gold', String(st.gold));
+        el.classList.toggle('beat', st.beat);
         const halo = haloRef.current;
         if (halo) {
           halo.style.setProperty('--halo', String(st.halo));
