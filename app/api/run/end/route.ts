@@ -1,7 +1,7 @@
 import { FieldValue } from '@google-cloud/firestore';
 import { json, readJson, rejectBots } from '@/lib/server/http';
 import { verifyToken } from '@/lib/server/token';
-import { checkBeat } from '@/lib/server/validate';
+import { capByHeld, checkBeat } from '@/lib/server/validate';
 import { getDb } from '@/lib/server/db';
 import { addRuns, type PlayerDoc } from '@/lib/server/players';
 import { boardRef, updateBoard } from '@/lib/server/board';
@@ -10,7 +10,7 @@ import { MAX_RUN_MS } from '@/lib/shared/protocol';
 export async function POST(req: Request) {
   const bot = await rejectBots();
   if (bot) return bot;
-  let body: { token?: unknown };
+  let body: { token?: unknown; held?: unknown };
   try {
     body = (await readJson(req)) as typeof body;
   } catch {
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   const now = Date.now();
   const reason = checkBeat(t, now, true);
   let ms = reason === 'timeout' ? t.last - t.t0 : now - t.t0;
-  ms = Math.min(ms, MAX_RUN_MS);
+  ms = capByHeld(Math.min(ms, MAX_RUN_MS), body.held);
 
   const db = getDb();
   const runRef = db.collection('runs').doc(t.sid);

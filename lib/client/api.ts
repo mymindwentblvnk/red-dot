@@ -37,9 +37,9 @@ export const api = {
     call<{ sid: string; ms: number; previousBest: number }>('/api/run/offline', { method: 'POST', body: JSON.stringify(b) }),
   beat: (token: string) =>
     call<{ token: string; elapsed: number }>('/api/run/beat', { method: 'POST', body: JSON.stringify({ token }) }),
-  end: (token: string) =>
+  end: (token: string, held?: number) =>
     call<{ sid: string; ms: number; cut: string | null; previousBest: number }>('/api/run/end', {
-      method: 'POST', body: JSON.stringify({ token }), keepalive: true,
+      method: 'POST', body: JSON.stringify({ token, held }), keepalive: true,
     }),
   claim: (runs: { sid: string; secret: string }[]) =>
     call<{ claimed: string[] }>('/api/claim', { method: 'POST', body: JSON.stringify({ runs }) }),

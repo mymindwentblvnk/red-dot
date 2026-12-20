@@ -428,7 +428,7 @@ export default function Game() {
       note = NOTES[run.startFailed === 'offline' ? 'offline-unavailable' : 'network'];
     } else {
       try {
-        const r = await api.end(run.token);
+        const r = await api.end(run.token, Math.round(localMs));
         ms = r.ms;
         saved = true;
         dlog('api-end ok', { ms: r.ms, cut: r.cut });

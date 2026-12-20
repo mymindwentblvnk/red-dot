@@ -19,6 +19,9 @@ export const BEAT_MS = 60_000;
 /** The server rejects a heartbeat that arrives later than this after the previous one. */
 export const MAX_GAP_MS = BEAT_MS + 15_000;
 /** Runs are capped at 24 hours. */
+/** The server never credits more than the device measured plus this (start/end latency). */
+export const HELD_SLACK_MS = 400;
+
 export const MAX_RUN_MS = 24 * 60 * 60 * 1000;
 
 /* ---------- Offline runs ---------- */
