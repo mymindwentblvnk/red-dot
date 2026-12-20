@@ -7,13 +7,12 @@ import { groupBoard, type GroupDoc } from '@/lib/server/groups-core';
 import { GROUPS_PER_OWNER, GROUP_MAX_MEMBERS, cleanGroupName, cleanName } from '@/lib/shared/protocol';
 
 /**
- * Group leaderboards. A group has an owner and members; every signed-in
- * player can see all groups and their boards, but only the owner manages
- * members. Members are added by their unique player name, so no uid ever
- * leaves the server.
+ * Private leaderboards. A group has an owner and members; members see each
+ * other's best times. Members are added by their unique player name, so no
+ * uid ever leaves the server.
  *
- * GET            -> all groups (mine first)
- * GET ?id=       -> one group's leaderboard (any signed-in player)
+ * GET            -> the groups I am in
+ * GET ?id=       -> one group's leaderboard (members only)
  * POST {action}  -> create | add | remove | rename | delete
  */
 export async function GET(req: Request) {
@@ -23,18 +22,18 @@ export async function GET(req: Request) {
   const id = new URL(req.url).searchParams.get('id');
 
   if (!id) {
-    const snap = await db.collection('groups').limit(LIST_LIMIT).get();
+    const snap = await db.collection('groups').where('members', 'array-contains', user.uid).limit(50).get();
     const groups = snap.docs
       .map((d) => {
         const g = d.data() as GroupDoc;
-        return { id: d.id, name: g.name, members: g.members.length, owner: g.owner === user.uid, member: g.members.includes(user.uid) };
+        return { id: d.id, name: g.name, members: g.members.length, owner: g.owner === user.uid };
       })
-      .sort((a, b) => Number(b.member) - Number(a.member) || a.name.localeCompare(b.name, 'de'));
+      .sort((a, b) => a.name.localeCompare(b.name, 'de'));
     return json({ groups });
   }
 
   const g = validId(id) ? ((await db.collection('groups').doc(id).get()).data() as GroupDoc | undefined) : undefined;
-  if (!g) return json({ error: 'not-found' }, 404);
+  if (!g || !g.members.includes(user.uid)) return json({ error: 'not-found' }, 404);
   const snaps = await db.getAll(...g.members.map((uid) => db.collection('players').doc(uid)));
   const members = snaps.map((s) => ({ uid: s.id, ...(s.data() as PlayerDoc | undefined) }));
   return json({ id, name: g.name, owner: g.owner === user.uid, entries: groupBoard(g, members, user.uid) });
@@ -141,7 +140,6 @@ export async function POST(req: Request) {
   }
 }
 
-const LIST_LIMIT = 200;
 const validId = (id: string) => /^[A-Za-z0-9]{10,40}$/.test(id);
 
 async function ownGroup(tx: Transaction, db: Firestore, id: string, uid: string): Promise<GroupDoc> {

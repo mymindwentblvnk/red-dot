@@ -15,7 +15,7 @@ export type Profile = {
   name: string | null; emoji: string | null; bestMs: number; runs: number; totalMs: number; rank: number | null; admin: boolean;
 };
 export type Entry = { name: string; emoji: string; ms: number };
-export type GroupInfo = { id: string; name: string; members: number; owner: boolean; member: boolean };
+export type GroupInfo = { id: string; name: string; members: number; owner: boolean };
 export type GroupEntry = Entry & { owner: boolean; me: boolean };
 export type GroupBoard = { id: string; name: string; owner: boolean; entries: GroupEntry[] };
 type GroupAction = 'create' | 'add' | 'remove' | 'rename' | 'delete';
