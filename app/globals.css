@@ -351,13 +351,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .stats dt { font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 .stats dd { font-size: 1.2rem; font-weight: 300; font-variant-numeric: tabular-nums; margin-top: 0.2rem; }
 
-.board { list-style: none; display: flex; flex-direction: column; }
+.board { list-style: none; display: flex; flex-direction: column; margin-inline: -0.6rem; }
 .board li {
   display: flex; align-items: center; gap: 0.8rem;
-  padding: 0.7rem 0.2rem;
+  padding: 0.7rem 0.6rem; /* same inset for every row, so the highlight box shifts nothing */
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
-.board li.me { background: rgba(255, 59, 48, 0.12); border-radius: 0.7rem; padding-inline: 0.6rem; }
+.board li.me { background: rgba(255, 59, 48, 0.12); border-radius: 0.7rem; }
 .board li.banned { opacity: 0.35; text-decoration: line-through; }
 .board .rank { width: 1.6rem; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.86rem; }
 .board .who { flex: 1; display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
@@ -367,7 +367,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .menu .mi svg { display: block; }
 .menu button > span:last-child { line-height: 1.2; }
 .board .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.board .ms { font-variant-numeric: tabular-nums; font-weight: 300; }
+.board .ms { flex: none; margin-left: auto; min-width: 4.5rem; text-align: right; font-variant-numeric: tabular-nums; font-weight: 300; }
 .board.admin li { flex-direction: column; align-items: stretch; gap: 0.6rem; cursor: pointer; }
 .board.admin .row { display: flex; align-items: center; gap: 0.8rem; }
 .actions { display: flex; flex-direction: column; gap: 0.6rem; cursor: default; }
