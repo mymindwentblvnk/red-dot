@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
-import { api, type AdminData, type Friend, type Friends, type AdminPlayer, type Entry, type GroupBoard, type GroupInfo, type Profile } from '@/lib/client/api';
+import { api, type SentLog, type AdminData, type Friend, type Friends, type AdminPlayer, type Entry, type GroupBoard, type GroupInfo, type Profile } from '@/lib/client/api';
 import { IconAdmin, IconBoard, IconFriends, IconLog, IconProfile, IconSignIn, IconSignOut } from './Icons';
 import { clearLog, flushLog, logText } from '@/lib/client/debuglog';
 import { signIn, signOut, type User } from '@/lib/client/firebase';
@@ -547,8 +547,26 @@ export function MenuSheet({
 
 /* ---------- diagnostic log ---------- */
 
-/** The on-device log for run problems: copy or share it, nothing is sent automatically. */
-export function DiagSheet({ onClose }: { onClose: () => void }) {
+/** Copies text to the clipboard; falls back to selecting it in `box`. Returns whether it was copied. */
+async function copyText(text: string, box?: HTMLTextAreaElement | null): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    box?.focus();
+    box?.select();
+    return !!document.execCommand?.('copy');
+  }
+}
+
+/** Fits a long log into what the server accepts: the device header plus the newest lines. */
+function fitLog(text: string, max = 55_000): string {
+  if (text.length <= max) return text;
+  return text.slice(0, 1_000) + '\n[… ältere Einträge gekürzt …]\n' + text.slice(text.length - (max - 1_000));
+}
+
+/** The on-device log for run problems: send it to the admin, copy it or share it. */
+export function DiagSheet({ signedIn, onClose }: { signedIn: boolean; onClose: () => void }) {
   const [text, setText] = useState('');
   const [msg, setMsg] = useState('');
   const box = useRef<HTMLTextAreaElement>(null);
@@ -559,15 +577,22 @@ export function DiagSheet({ onClose }: { onClose: () => void }) {
     setText(logText());
   }, []);
 
+  const [sending, setSending] = useState(false);
+
   async function copy() {
+    setMsg((await copyText(text, box.current)) ? 'Kopiert.' : 'Text ist markiert, bitte selbst kopieren.');
+  }
+  async function send() {
+    setSending(true);
+    setMsg('');
     try {
-      await navigator.clipboard.writeText(text);
-      setMsg('Kopiert.');
+      flushLog();
+      await api.sendLog(fitLog(logText()));
+      setMsg('Gesendet. Danke!');
     } catch {
-      // older browsers: select the text so it can be copied by hand
-      box.current?.focus();
-      box.current?.select();
-      setMsg(document.execCommand?.('copy') ? 'Kopiert.' : 'Text ist markiert, bitte selbst kopieren.');
+      setMsg('Senden hat nicht geklappt. Du kannst den Text auch kopieren und selbst schicken.');
+    } finally {
+      setSending(false);
     }
   }
   async function share() {
@@ -582,12 +607,19 @@ export function DiagSheet({ onClose }: { onClose: () => void }) {
     <Sheet onClose={onClose} label="Protokoll">
       <h2>Protokoll</h2>
       <p className="muted">
-        Hält technische Ereignisse der letzten Läufe fest (Berührungen, App-Wechsel, Verbindung). Es enthält keine Namen und wird nicht automatisch gesendet.
-        Spiele einen Lauf, öffne diese Seite und sende den Text weiter.
+        Hält technische Ereignisse der letzten Läufe fest (Berührungen, App-Wechsel, Verbindung). Es enthält keine Namen und wird nur gesendet, wenn du auf „An Admin senden“ tippst. Dann sieht der Admin, von wem es kommt.
+        Spiele einen Lauf, öffne diese Seite und sende das Protokoll an den Admin.
       </p>
       <textarea ref={box} className="logbox" readOnly value={text} spellCheck={false} />
+      {signedIn ? (
+        <button className="btn primary" disabled={sending} onClick={() => void send()}>
+          {sending ? 'Sendet …' : 'An Admin senden'}
+        </button>
+      ) : (
+        <p className="fine">Zum Senden an den Admin musst du angemeldet sein. Kopieren geht auch so.</p>
+      )}
       <div className="add-row">
-        <button className="btn primary" onClick={() => void copy()}>
+        <button className="btn" onClick={() => void copy()}>
           Kopieren
         </button>
         {canShare && (
@@ -873,10 +905,73 @@ function PlayersPanel() {
   );
 }
 
+/** Diagnostic logs sent by players, newest first; each can be copied or deleted. */
+function LogsPanel() {
+  const [logs, setLogs] = useState<SentLog[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [msg, setMsg] = useState('');
+  const box = useRef<HTMLTextAreaElement>(null);
+
+  const load = () => api.adminLogs().then((r) => setLogs(r.logs), () => setLogs([]));
+  useEffect(() => {
+    void load();
+  }, []);
+
+  if (!logs || logs.length === 0) return null;
+  const when = (t: number) =>
+    new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+  return (
+    <section className="fsect">
+      <h3>Protokolle ({logs.length})</h3>
+      <ul className="flist">
+        {logs.map((l) => (
+          <li key={l.uid} className="logitem">
+            <button className="logrow" onClick={() => { setOpen(open === l.uid ? null : l.uid); setMsg(''); }}>
+              <span className="who">
+                <span className="e">{l.emoji ?? '•'}</span>
+                <span className="n">{l.name ?? 'ohne Namen'}</span>
+              </span>
+              <span className="fine">
+                {when(l.at)} · {Math.max(1, Math.round(l.text.length / 1000))} KB
+              </span>
+            </button>
+            {open === l.uid && (
+              <div className="stack">
+                <textarea ref={box} className="logbox" readOnly value={l.text} spellCheck={false} />
+                <div className="add-row">
+                  <button
+                    className="btn primary"
+                    onClick={async () => setMsg((await copyText(l.text, box.current)) ? 'Kopiert.' : 'Text ist markiert, bitte selbst kopieren.')}
+                  >
+                    Kopieren
+                  </button>
+                  <button
+                    className="btn"
+                    onClick={async () => {
+                      await api.adminDeleteLog(l.uid).catch(() => {});
+                      setOpen(null);
+                      void load();
+                    }}
+                  >
+                    Löschen
+                  </button>
+                </div>
+                {msg && <p className="fine">{msg}</p>}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function AdminSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet onClose={onClose} label="Verwaltung">
       <h2>Verwaltung</h2>
+      <LogsPanel />
       <PlayersPanel />
     </Sheet>
   );

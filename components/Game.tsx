@@ -474,7 +474,7 @@ export default function Game() {
       {sheet === 'menu' && (
         <MenuSheet user={user} profile={profile} onPick={(t) => setSheet(t)} onClose={() => setSheet(null)} />
       )}
-      {sheet === 'diag' && <DiagSheet onClose={() => setSheet(null)} />}
+      {sheet === 'diag' && <DiagSheet signedIn={!!user} onClose={() => setSheet(null)} />}
       {sheet === 'friends' && user && <FriendsSheet onClose={() => setSheet(null)} />}
       {sheet === 'admin' && profile?.admin && <AdminSheet onClose={() => setSheet(null)} />}
       {sheet === 'signin' && <SignInSheet onClose={() => setSheet(null)} />}

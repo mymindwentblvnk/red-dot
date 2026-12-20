@@ -12,5 +12,7 @@ initBotId({
     { path: '/api/admin/players', method: 'POST' },
     { path: '/api/groups', method: 'POST' },
     { path: '/api/friends', method: 'POST' },
+    { path: '/api/logs', method: 'POST' },
+    { path: '/api/admin/logs', method: 'POST' },
   ],
 });

@@ -23,6 +23,7 @@ export type Friend = { name: string; emoji: string };
 export type Friends = { friends: Friend[]; incoming: Friend[]; outgoing: Friend[] };
 type FriendAction = 'request' | 'accept' | 'decline' | 'cancel' | 'remove';
 export type AdminPlayer = { uid: string; name: string | null; emoji: string | null; bestMs: number; runs: number; banned: boolean };
+export type SentLog = { uid: string; name: string | null; emoji: string | null; at: number; text: string };
 export type AdminData = { totals: { players: number; runs: number }; players: AdminPlayer[] };
 
 export const api = {
@@ -41,6 +42,10 @@ export const api = {
   adminPlayers: () => call<AdminData>('/api/admin/players'),
   adminAction: (uid: string, action: 'ban' | 'unban' | 'reset-name' | 'reset-best') =>
     call<{ ok: true }>('/api/admin/players', { method: 'POST', body: JSON.stringify({ uid, action }) }),
+  sendLog: (text: string) => call<{ ok: true }>('/api/logs', { method: 'POST', body: JSON.stringify({ text }) }),
+  adminLogs: () => call<{ logs: SentLog[] }>('/api/admin/logs'),
+  adminDeleteLog: (uid: string) =>
+    call<{ ok: true }>('/api/admin/logs', { method: 'POST', body: JSON.stringify({ uid, action: 'delete' }) }),
   leaderboard: () => call<{ entries: Entry[] }>('/api/leaderboard'),
   friends: () => call<Friends>('/api/friends'),
   friendSuggest: (q: string) => call<{ suggestions: Friend[] }>(`/api/friends?q=${encodeURIComponent(q)}`),
