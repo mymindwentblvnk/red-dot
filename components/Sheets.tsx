@@ -1,20 +1,29 @@
 'use client';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { api, type AdminData, type AdminPlayer, type Entry, type GroupBoard, type GroupInfo, type Profile } from '@/lib/client/api';
 import { IconAdmin, IconBoard, IconProfile, IconSignIn, IconSignOut } from './Icons';
 import { signIn, signOut, type User } from '@/lib/client/firebase';
 import { AVATARS, GROUP_NAME_MAX, NAME_MAX, cleanGroupName, cleanName, formatMs } from '@/lib/shared/protocol';
 
-function Sheet({ children, onClose, label }: { children: ReactNode; onClose?: () => void; label: string }) {
+function Sheet({
+  children, onClose, label, side = false,
+}: { children: ReactNode; onClose?: () => void; label: string; side?: boolean }) {
+  const [closing, setClosing] = useState(false);
+  const close = useCallback(() => {
+    if (!onClose) return;
+    if (!side) return onClose();
+    setClosing(true);
+    setTimeout(onClose, 220);
+  }, [onClose, side]);
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose?.();
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
-  }, [onClose]);
+  }, [close]);
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <section className="sheet" role="dialog" aria-label={label} onClick={(e) => e.stopPropagation()}>
-        <div className="grabber" />
+    <div className={`sheet-backdrop${side ? ' side' : ''}${closing ? ' closing' : ''}`} onClick={close}>
+      <section className={`sheet${side ? ' side' : ''}`} role="dialog" aria-label={label} onClick={(e) => e.stopPropagation()}>
+        {!side && <div className="grabber" />}
         {children}
       </section>
     </div>
@@ -442,7 +451,7 @@ export function MenuSheet({
   onClose: () => void;
 }) {
   return (
-    <Sheet onClose={onClose} label="Menü">
+    <Sheet onClose={onClose} label="Menü" side>
       <nav className="menu">
         {user ? (
           <button onClick={() => onPick('account')}>

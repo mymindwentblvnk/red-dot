@@ -9,7 +9,7 @@ function Svg({ size = 22, children }: P & { children: React.ReactNode }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.6}
+      strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -21,40 +21,42 @@ function Svg({ size = 22, children }: P & { children: React.ReactNode }) {
 
 export const IconProfile = (p: P) => (
   <Svg {...p}>
-    <circle cx="12" cy="8.5" r="3.5" />
-    <path d="M5 19.5c1.2-3.3 3.9-5 7-5s5.8 1.7 7 5" />
+    <circle cx="12" cy="8" r="3.5" />
+    <path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" />
   </Svg>
 );
 
+/** Arrow entering a door frame. */
 export const IconSignIn = (p: P) => (
   <Svg {...p}>
-    <path d="M14 4h3.5A1.5 1.5 0 0 1 19 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14" />
-    <path d="M4.5 12h10" />
-    <path d="M11 8.5 14.5 12 11 15.5" />
+    <path d="M14 4.5h3.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H14" />
+    <path d="M4 12h9.5M10 8l4 4-4 4" />
   </Svg>
 );
 
+/** Arrow leaving a door frame. */
 export const IconSignOut = (p: P) => (
   <Svg {...p}>
-    <path d="M10 4H6.5A1.5 1.5 0 0 0 5 5.5v13A1.5 1.5 0 0 0 6.5 20H10" />
-    <path d="M9.5 12h10" />
-    <path d="M16 8.5 19.5 12 16 15.5" />
+    <path d="M10 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H10" />
+    <path d="M10.5 12H20M16.5 8l3.5 4-3.5 4" />
   </Svg>
 );
 
-/** A podium: the leaderboard. */
+/** A podium: three separate bars, no shared edges. */
 export const IconBoard = (p: P) => (
   <Svg {...p}>
-    <path d="M9 19.5V5.5h6v14" />
-    <path d="M9 19.5H3.5v-8H9M15 19.5h5.5V14H15" />
+    <rect x="3" y="12" width="5" height="8" rx="1" />
+    <rect x="9.5" y="4" width="5" height="16" rx="1" />
+    <rect x="16" y="15" width="5" height="5" rx="1" />
   </Svg>
 );
 
-/** Two sliders: administration. */
+/** Two sliders: the lines stop at the knobs instead of running through them. */
 export const IconAdmin = (p: P) => (
   <Svg {...p}>
-    <path d="M4 7.5h9M18 7.5h2M4 16.5h2M11 16.5h9" />
-    <circle cx="15.5" cy="7.5" r="2.5" />
-    <circle cx="8.5" cy="16.5" r="2.5" />
+    <path d="M4 7h8.5M17.5 7H20" />
+    <circle cx="15" cy="7" r="2.5" />
+    <path d="M4 17h2.5M11.5 17H20" />
+    <circle cx="9" cy="17" r="2.5" />
   </Svg>
 );

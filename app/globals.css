@@ -258,6 +258,30 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   user-select: text;
   -webkit-user-select: text;
 }
+/* menu: side panel sliding in from the right, translucent */
+.sheet-backdrop.side {
+  align-items: stretch;
+  justify-content: flex-end;
+  background: rgba(0, 0, 0, 0.3);
+}
+.sheet.side {
+  width: min(78vw, 19rem);
+  max-width: none;
+  max-height: none;
+  height: 100%;
+  background: rgba(28, 28, 30, 0.6);
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1.6rem 0 0 1.6rem;
+  padding: calc(env(safe-area-inset-top) + 4.5rem) 1.4rem calc(env(safe-area-inset-bottom) + 1.6rem);
+  animation: slide-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.sheet-backdrop.side.closing { animation: fade-out 0.22s ease forwards; }
+.sheet-backdrop.side.closing .sheet.side { animation: slide-out 0.22s ease forwards; }
+@keyframes slide-in { from { transform: translateX(100%); } }
+@keyframes slide-out { to { transform: translateX(100%); } }
+@keyframes fade-out { to { opacity: 0; } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { transform: translateY(100%); } }
 
@@ -359,7 +383,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 }
 .menu button:last-child { border-bottom: 0; }
 .menu button.quiet { color: var(--muted); }
-.menu .mi { width: 1.8rem; display: grid; place-items: center; color: var(--muted); }
+.menu .mi { width: 1.8rem; flex: none; display: grid; place-items: center; color: var(--muted); }
 .menu button:active .mi { color: var(--fg); }
 
 @media (prefers-reduced-motion: reduce) {
