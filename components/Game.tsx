@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type Profile } from '@/lib/client/api';
 import { onUser, type User } from '@/lib/client/firebase';
 import { addRun, loadRuns, localBest, removeRuns, setLocalBest } from '@/lib/client/local';
+import { startVideoWake, stopVideoWake } from '@/lib/client/nosleep';
 import { flushPending, queueRun, refillPermits, returnPermit, takePermit, type Permit } from '@/lib/client/offline';
 import { Effects, dotStyle, milestoneAt } from '@/lib/client/effects';
 import {
@@ -344,10 +345,11 @@ export default function Game() {
   }
 
   /** Asks the browser to keep the screen on. Silently does nothing where unsupported. */
-  async function keepAwake(attempt = 0) {
+  async function keepAwake() {
     wantWake.current = true;
-    if (wakeLock.current || !('wakeLock' in navigator)) return;
+    if (wakeLock.current) return;
     try {
+      if (!('wakeLock' in navigator)) throw new Error('unsupported');
       const lock = await navigator.wakeLock.request('screen');
       // the run may already be over by the time the lock arrives
       if (!wantWake.current) return void lock.release();
@@ -358,19 +360,22 @@ export default function Game() {
         if (wakeLock.current === lock) wakeLock.current = null;
       });
     } catch (err) {
-      dlog('wakelock denied', { name: (err as Error).name, try: attempt });
-      // denied (iOS refuses right after the app was resumed, battery saver, ...): try again a few times
-      const wait = [400, 1200, 3000][attempt];
-      if (wait !== undefined) {
-        window.setTimeout(() => {
-          if (wantWake.current && !wakeLock.current) void keepAwake(attempt + 1);
-        }, wait);
+      dlog('wakelock denied', (err as Error).name);
+      // refused (iOS does at times): keep the display on with a silent video instead
+      if (!wantWake.current) return;
+      try {
+        await startVideoWake();
+        if (!wantWake.current) stopVideoWake();
+        else dlog('wakelock video playing');
+      } catch (e) {
+        dlog('wakelock video failed', (e as Error).name);
       }
     }
   }
 
   function letSleep() {
     wantWake.current = false;
+    stopVideoWake();
     const lock = wakeLock.current;
     wakeLock.current = null;
     void lock?.release().catch(() => {});
