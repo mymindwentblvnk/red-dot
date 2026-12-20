@@ -13,8 +13,8 @@ export type RunToken = {
   t0: number; // server time the run started
   last: number; // server time of the last accepted heartbeat
   n: number; // accepted heartbeats
-  prev: Vec; // where the dot glides from in the current segment
-  pos: Vec; // where the dot glides to in the current segment
+  from: Vec; // where the dot starts in the current heartbeat
+  path: Vec[]; // the dot's targets in the current heartbeat, one per leg
   ch: string; // sha256 of the claim secret, lets an anonymous run be claimed later
 };
 

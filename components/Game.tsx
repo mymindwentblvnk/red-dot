@@ -5,8 +5,7 @@ import { onUser, type User } from '@/lib/client/firebase';
 import { addRun, loadRuns, localBest, removeRuns, setLocalBest } from '@/lib/client/local';
 import { Effects, dotStyle, milestoneAt } from '@/lib/client/effects';
 import {
-  BEAT_MS, DOT_R, GLIDE_MS, ON_DOT_TOLERANCE, SAMPLE_MS, MAX_SAMPLES,
-  easeInOut, formatMs, type Sample, type Vec,
+  BEAT_MS, DOT_R, ON_DOT_TOLERANCE, SAMPLE_MS, MAX_SAMPLES, formatMs, type Sample, type Vec, dotAt,
 } from '@/lib/shared/protocol';
 import { AccountSheet, AdminSheet, LeaderboardSheet, MenuSheet, OnboardingSheet, SignInSheet } from './Sheets';
 
@@ -23,9 +22,9 @@ type Run = {
   lastSample: number;
   token: string | null;
   claimSecret: string | null;
-  prev: Vec;
-  pos: Vec;
-  segStart: number;
+  from: Vec; // the current heartbeat's path: start and one target per leg
+  path: Vec[];
+  segStart: number; // performance.now() when the path started
   beatTimer: number | null;
   offSince: number | null;
   start: Promise<void>;
@@ -133,8 +132,7 @@ export default function Game() {
       let dot: Vec = [0, 0];
       let s = frozenRef.current;
       if (run) {
-        const p = easeInOut((now - run.segStart) / GLIDE_MS);
-        dot = [run.prev[0] + (run.pos[0] - run.prev[0]) * p, run.prev[1] + (run.pos[1] - run.prev[1]) * p];
+        dot = dotAt(run.from, run.path, now - run.segStart);
         const ms = now - run.startedAt;
         s = ms / 1000;
         if (timerRef.current) timerRef.current.textContent = formatMs(ms);
@@ -186,7 +184,7 @@ export default function Game() {
       run.offSince = null;
       if (now - run.lastSample >= SAMPLE_MS) {
         run.lastSample = now;
-        run.samples.push([r4(f[0]), r4(f[1]), r4(dot[0]), r4(dot[1])]);
+        run.samples.push([Math.round(now - run.segStart), r4(f[0]), r4(f[1]), r4(dot[0]), r4(dot[1])]);
         if (run.samples.length > MAX_SAMPLES) run.samples.shift();
       }
     }
@@ -224,8 +222,8 @@ export default function Game() {
       lastSample: 0,
       token: null,
       claimSecret: null,
-      prev: [0, 0],
-      pos: [0, 0],
+      from: [0, 0],
+      path: [],
       segStart: now,
       beatTimer: null,
       offSince: null,
@@ -256,9 +254,12 @@ export default function Game() {
         const r = await api.beat(run.token, samples);
         if (run.ending) return;
         run.token = r.token;
-        run.prev = r.prev;
-        run.pos = r.pos;
-        run.segStart = performance.now();
+        // samples taken while waiting belong to the new path, before its start
+        const start = performance.now();
+        for (const s of run.samples) s[0] -= start - run.segStart;
+        run.from = r.from;
+        run.path = r.path;
+        run.segStart = start;
         scheduleBeat(run);
       } catch (err) {
         const status = (err as { status?: number }).status;

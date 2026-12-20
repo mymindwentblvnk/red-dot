@@ -12,7 +12,7 @@ async function call<T>(path: string, init: RequestInit & { authed?: boolean } = 
   return data as T;
 }
 
-export type Segment = { token: string; prev: Vec; pos: Vec };
+export type Segment = { token: string; from: Vec; path: Vec[] };
 export type Profile = {
   name: string | null; emoji: string | null; bestMs: number; runs: number; totalMs: number; rank: number | null; admin: boolean;
 };

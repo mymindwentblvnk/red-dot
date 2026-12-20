@@ -12,7 +12,7 @@ export async function POST(req: Request) {
   if (bot) return bot;
   let body: { token?: unknown; samples?: unknown };
   try {
-    body = (await readJson(req)) as typeof body;
+    body = (await readJson(req, 48_000)) as typeof body;
   } catch {
     return json({ error: 'bad-request' }, 400);
   }
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   let ms = t.last - t.t0;
   let reason: string | null = null;
   if (gap <= MAX_GAP_MS) {
-    const seg = checkSegment(body.samples, t.prev, t.pos, gap, true);
+    const seg = checkSegment(body.samples, t.from, t.path, gap, true);
     if (seg.ok) ms = now - t.t0;
     else reason = seg.reason;
   } else {
