@@ -31,7 +31,7 @@ The game only checks live that a human is holding the dot. Finger positions are 
 - `logs/{uid}`: the latest diagnostic log a signed-in player sent (`/api/logs`, text capped at 60k chars, replaced on each send); shown to the admin under Verwaltung.
 - `meta/leaderboard`: the top 100 as one document, so the leaderboard costs one read. Updated in transactions when a named player sets a new best, claims runs or renames; rebuilt from `players` after admin actions or if missing (`lib/server/board.ts`).
 
-Menu (side panel from the right): Profil/Anmelden, Bestenliste, Freunde, Verwaltung, Protokoll, Abmelden. Protokoll = on-device diagnostic log (`lib/client/debuglog.ts`, localStorage ring buffer, the player can send it to the admin, copy or share it).
+Menu (side panel from the right): Profil/Anmelden, Bestenliste, Freunde, Verwaltung, Problem melden, Abmelden. Problem melden = on-device diagnostic log (`lib/client/debuglog.ts`, localStorage ring buffer, the player can send it to the admin, copy or share it).
 
 Admin (menu -> Verwaltung, only for `ADMIN_EMAIL`): hide/unhide players, reset a name, reset a best time.
 

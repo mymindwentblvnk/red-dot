@@ -54,7 +54,7 @@ export function clearLog() {
 export function logText(): string {
   const nav = navigator as Navigator & { userAgentData?: { brands?: { brand: string; version: string }[]; mobile?: boolean; platform?: string } };
   const head = [
-    `Red Dot Protokoll, erstellt ${new Date().toISOString()}`,
+    `Red Dot Problembericht, erstellt ${new Date().toISOString()}`,
     `UA: ${navigator.userAgent}`,
     `Brands: ${nav.userAgentData?.brands?.map((b) => `${b.brand} ${b.version}`).join(', ') ?? '-'}`,
     `Bildschirm: ${screen.width}x${screen.height}, Fenster: ${window.innerWidth}x${window.innerHeight}, dpr ${window.devicePixelRatio}`,

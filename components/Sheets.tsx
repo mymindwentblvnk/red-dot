@@ -526,7 +526,7 @@ export function MenuSheet({
         )}
         <button className="quiet" onClick={() => onPick('diag')}>
           <span className="mi"><IconLog /></span>
-          <span>Protokoll</span>
+          <span>Problem melden</span>
         </button>
         {user && (
           <button
@@ -597,18 +597,18 @@ export function DiagSheet({ signedIn, onClose }: { signedIn: boolean; onClose: (
   }
   async function share() {
     try {
-      await navigator.share({ title: 'Red Dot Protokoll', text });
+      await navigator.share({ title: 'Red Dot Problembericht', text });
     } catch {
       /* cancelled */
     }
   }
 
   return (
-    <Sheet onClose={onClose} label="Protokoll">
-      <h2>Protokoll</h2>
+    <Sheet onClose={onClose} label="Problem melden">
+      <h2>Problem melden</h2>
       <p className="muted">
-        Hält technische Ereignisse der letzten Läufe fest (Berührungen, App-Wechsel, Verbindung). Es enthält keine Namen und wird nur gesendet, wenn du auf „An Admin senden“ tippst. Dann sieht der Admin, von wem es kommt.
-        Spiele einen Lauf, öffne diese Seite und sende das Protokoll an den Admin.
+        Der Bericht hält technische Ereignisse der letzten Läufe fest (Berührungen, App-Wechsel, Verbindung). Es enthält keine Namen und wird nur gesendet, wenn du auf „An Admin senden“ tippst. Dann sieht der Admin, von wem es kommt.
+        Tritt ein Problem auf, etwa ein abgebrochener Lauf, öffne direkt danach diese Seite und sende den Bericht an den Admin.
       </p>
       <textarea ref={box} className="logbox" readOnly value={text} spellCheck={false} />
       {signedIn ? (
@@ -923,7 +923,7 @@ function LogsPanel() {
 
   return (
     <section className="fsect">
-      <h3>Protokolle ({logs.length})</h3>
+      <h3>Problemmeldungen ({logs.length})</h3>
       <ul className="flist">
         {logs.map((l) => (
           <li key={l.uid} className="logitem">
