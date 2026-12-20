@@ -23,6 +23,7 @@ export async function GET(req: Request) {
         emoji: (p.emoji as string) ?? null,
         bestMs: (p.bestMs as number) ?? 0,
         runs: (p.runs as number) ?? 0,
+        offlineRuns: (p.offlineRuns as number) ?? 0,
         banned: p.banned === true,
       };
     }),

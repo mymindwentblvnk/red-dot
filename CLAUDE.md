@@ -22,9 +22,17 @@ The game only checks live that a human is holding the dot. Finger positions are 
 4. Vercel BotID on every write endpoint (a new write route must also be listed in `instrumentation-client.ts`, or the browser sends no token and the route answers 403 `bot`).
 5. Each run is stored once (`runs/{sid}` via `create()`), so replays fail.
 
+## Offline play (see `lib/client/offline.ts`, `lib/server/offline-core.ts`, `public/sw.js`)
+Runs also work without a connection, and they count on the leaderboard like online runs. They are marked in the database (`runs/{id}.offline = true`, `players/{uid}.offlineRuns`, shown to the admin).
+1. While online the app collects up to 5 start permits (`/api/run/offline-tokens`, HMAC tokens bound to the device key, no database access) and tops them up on start, when the app comes to the front, when the connection returns and every 30 min; permits older than a day are replaced.
+2. A run starts offline when `navigator.onLine` is false, or when `/api/run/start` does not answer within 6 s and a permit is left. It is timed on the device and signed with a non-extractable ECDSA P-256 key (WebCrypto, IndexedDB). No heartbeats.
+3. The signed run waits in localStorage and is uploaded to `/api/run/offline` as soon as there is a connection. The server checks the permit (once only: the permit id is the run id), the key thumbprint and the signature, and that the run is not longer than the time since its permit was issued (and that device clock and run length agree).
+4. This keeps casual tampering out (edited values, replays, invented times). It cannot stop someone who controls their own device (clock, a script using the key); the permit window bounds the damage. Online runs with heartbeats stay as strict as before.
+5. The service worker (`public/sw.js`) opens the app offline: the page is network first, `/_next/static` and `/icons` cache first. New write routes need BotID entries in `instrumentation-client.ts` (done for both offline routes).
+
 ## Data (Firestore, no client access: rules deny all)
-- `runs/{sid}`: uid | null, ms, beats, cut (why the last seconds did not count), claimHash (anonymous runs)
-- `players/{uid}`: name, emoji, bestMs, runs, totalMs, banned
+- `runs/{sid}`: uid | null, ms, beats, cut (why the last seconds did not count), claimHash (anonymous runs); offline runs also `offline: true`, `offlineIssuedAt`, `offlineStartedAt`, `offlineEndedAt` (device clock)
+- `players/{uid}`: name, emoji, bestMs, runs, totalMs, banned, offlineRuns
 - `names/{lowercase name}`: uid (unique names)
 - `groups/{id}`: name, owner, members (uids, max 50; up to 10 groups per owner). Private leaderboards via `/api/groups`; members are added by their unique name, so uids never reach the client. A group board reads its members' player docs (`getAll`).
 - `friendships/{sorted uid pair}`: users (both uids), requester, status (pending | accepted). A request needs the other player's confirmation (`/api/friends`, addressed by unique name). Only friends can be added to a group (`/api/groups` add -> `not-friend`).

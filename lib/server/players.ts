@@ -11,10 +11,18 @@ export type PlayerDoc = {
   runs: number;
   totalMs: number;
   banned?: boolean;
+  offlineRuns?: number;
 };
 
 /** Adds finished runs to a player's record inside a transaction (reads must already be done). */
-export function addRuns(tx: Transaction, db: Firestore, uid: string, current: PlayerDoc | undefined, msList: number[]) {
+export function addRuns(
+  tx: Transaction,
+  db: Firestore,
+  uid: string,
+  current: PlayerDoc | undefined,
+  msList: number[],
+  extra: Record<string, unknown> = {},
+) {
   if (msList.length === 0) return;
   const best = Math.max(current?.bestMs ?? 0, ...msList);
   tx.set(
@@ -24,6 +32,7 @@ export function addRuns(tx: Transaction, db: Firestore, uid: string, current: Pl
       runs: FieldValue.increment(msList.length),
       totalMs: FieldValue.increment(msList.reduce((a, b) => a + b, 0)),
       updatedAt: FieldValue.serverTimestamp(),
+      ...extra,
     },
     { merge: true },
   );

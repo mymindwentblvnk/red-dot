@@ -22,12 +22,19 @@ type GroupAction = 'create' | 'add' | 'remove' | 'rename' | 'delete';
 export type Friend = { name: string; emoji: string };
 export type Friends = { friends: Friend[]; incoming: Friend[]; outgoing: Friend[] };
 type FriendAction = 'request' | 'accept' | 'decline' | 'cancel' | 'remove';
-export type AdminPlayer = { uid: string; name: string | null; emoji: string | null; bestMs: number; runs: number; banned: boolean };
+export type AdminPlayer = { uid: string; name: string | null; emoji: string | null; bestMs: number; runs: number; offlineRuns: number; banned: boolean };
 export type SentLog = { uid: string; name: string | null; emoji: string | null; at: number; text: string };
 export type AdminData = { totals: { players: number; runs: number }; players: AdminPlayer[] };
 
 export const api = {
-  start: () => call<{ token: string; claimSecret: string }>('/api/run/start', { method: 'POST', body: '{}' }),
+  start: (signal?: AbortSignal) =>
+    call<{ token: string; claimSecret: string }>('/api/run/start', { method: 'POST', body: '{}', signal }),
+  offlineTokens: (pub: object, count: number) =>
+    call<{ tokens: { token: string; id: string; iat: number }[] }>('/api/run/offline-tokens', {
+      method: 'POST', body: JSON.stringify({ pub, count }),
+    }),
+  offlineRun: (b: { token: string; pub: object; ms: number; startedAt: number; endedAt: number; sig: string; claimSecret: string }) =>
+    call<{ sid: string; ms: number; previousBest: number }>('/api/run/offline', { method: 'POST', body: JSON.stringify(b) }),
   beat: (token: string) =>
     call<{ token: string; elapsed: number }>('/api/run/beat', { method: 'POST', body: JSON.stringify({ token }) }),
   end: (token: string) =>

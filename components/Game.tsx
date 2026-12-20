@@ -3,9 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type Profile } from '@/lib/client/api';
 import { onUser, type User } from '@/lib/client/firebase';
 import { addRun, loadRuns, localBest, removeRuns, setLocalBest } from '@/lib/client/local';
+import { flushPending, queueRun, refillPermits, takePermit, type Permit } from '@/lib/client/offline';
 import { Effects, dotStyle, milestoneAt } from '@/lib/client/effects';
 import {
-  BEAT_MS, DOT_R, ON_DOT_TOLERANCE, formatMs, type Vec,
+  BEAT_MS, DOT_R, MAX_RUN_MS, ON_DOT_TOLERANCE, formatMs, type Vec,
 } from '@/lib/shared/protocol';
 import { dlog, dlogRunStart, dlogRunStop, flushLog } from '@/lib/client/debuglog';
 import { AccountSheet, AdminSheet, DiagSheet, FriendsSheet, LeaderboardSheet, MenuSheet, OnboardingSheet, SignInSheet } from './Sheets';
@@ -24,6 +25,9 @@ type Run = {
   beatTimer: number | null;
   offSince: number | null;
   start: Promise<void>;
+  startedWall: number; // Date.now() at the start, for offline runs
+  offline: Permit | null; // set when the run is played without the server
+  startFailed: 'network' | 'offline' | null;
   ending: boolean;
   shown: Set<number>;
 };
@@ -33,7 +37,12 @@ const NOTES: Record<string, string> = {
   hidden: 'App verlassen',
   network: 'Verbindung verloren',
   rejected: 'Lauf nicht bestätigt',
+  offline: 'Offline gespielt. Wird bestätigt, sobald du online bist.',
+  'offline-unavailable': 'Offline: Öffne die App einmal mit Internet, dann geht es auch ohne.',
 };
+
+/** The server did not answer within this long: the run goes on offline if the app has a permit. */
+const START_TIMEOUT_MS = 6000;
 
 export default function Game() {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -104,6 +113,56 @@ export default function Game() {
       await refreshProfile();
     });
   }, [refreshProfile]);
+
+  /* ---------- offline play ---------- */
+
+  /** Uploads offline runs that are waiting; they count like any other run once the server has them. */
+  async function syncOffline() {
+    const done = await flushPending();
+    if (!done.length) return;
+    dlog('offline uploaded', { n: done.length });
+    if (userRef.current) void refreshProfile();
+    else for (const r of done) addRun({ sid: r.id, secret: r.secret, ms: r.ms, at: Date.now() });
+    setBest((b) => Math.max(b, ...done.map((d) => d.ms)));
+    if (!runRef.current) showToast(done.length === 1 ? 'Offline-Lauf bestätigt' : `${done.length} Offline-Läufe bestätigt`);
+  }
+
+  // The app keeps a few start permits for offline play and uploads offline runs whenever there is a connection.
+  useEffect(() => {
+    if (!authReady) return;
+    const sync = () => {
+      void refillPermits();
+      void syncOffline();
+    };
+    sync();
+    const visible = () => document.visibilityState === 'visible' && sync();
+    window.addEventListener('online', sync);
+    document.addEventListener('visibilitychange', visible);
+    const every = window.setInterval(sync, 30 * 60_000);
+    return () => {
+      window.removeEventListener('online', sync);
+      document.removeEventListener('visibilitychange', visible);
+      clearInterval(every);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authReady, user?.uid]);
+
+  // The service worker lets the app open without a connection.
+  useEffect(() => {
+    if (!('serviceWorker' in navigator) || process.env.NODE_ENV !== 'production') return;
+    navigator.serviceWorker
+      .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+      .then(() => navigator.serviceWorker.ready)
+      .then((reg) => {
+        // what this page already loaded is not in the worker's cache yet
+        const urls = performance
+          .getEntriesByType('resource')
+          .map((r) => r.name)
+          .filter((u) => u.startsWith(location.origin) && /\/(_next\/static|icons)\//.test(u));
+        reg.active?.postMessage({ type: 'precache', urls });
+      })
+      .catch(() => {});
+  }, []);
 
   /* ---------- geometry & frame loop ---------- */
 
@@ -219,19 +278,41 @@ export default function Game() {
       ending: false,
       shown: new Set([0]),
       start: Promise.resolve(),
+      startedWall: Date.now(),
+      offline: null,
+      startFailed: null,
     };
-    run.start = api.start().then(
-      (r) => {
-        dlog('api-start ok', { ms: Math.round(performance.now() - run.startedAt) });
-        run.token = r.token;
-        run.claimSecret = r.claimSecret;
-        scheduleBeat(run);
-      },
-      (err) => {
-        dlog('api-start FAILED', { error: (err as Error).name, status: (err as { status?: number }).status });
-        void finish('network');
-      },
-    );
+    // Without a connection the run starts offline with a permit; with one, the server starts it.
+    const goOffline = () => {
+      const permit = takePermit();
+      if (permit) run.offline = permit;
+      dlog(permit ? 'offline run' : 'offline unavailable', { online: navigator.onLine });
+      return !!permit;
+    };
+    if (navigator.onLine === false && goOffline()) {
+      run.start = Promise.resolve();
+    } else {
+      const ctl = new AbortController();
+      const timeout = window.setTimeout(() => ctl.abort(), START_TIMEOUT_MS);
+      run.start = api.start(ctl.signal).then(
+        (r) => {
+          clearTimeout(timeout);
+          dlog('api-start ok', { ms: Math.round(performance.now() - run.startedAt) });
+          run.token = r.token;
+          run.claimSecret = r.claimSecret;
+          scheduleBeat(run);
+        },
+        (err) => {
+          clearTimeout(timeout);
+          const status = (err as { status?: number }).status;
+          dlog('api-start FAILED', { error: (err as Error).name, status });
+          // no answer at all (no connection or too slow): carry on offline if there is a permit
+          if (status === undefined && goOffline()) return;
+          run.startFailed = status === undefined ? 'offline' : 'network';
+          void finish(run.startFailed === 'offline' ? 'offline-unavailable' : 'network');
+        },
+      );
+    }
     dlog('run-begin', { win: `${window.innerWidth}x${window.innerHeight}`, cx: Math.round(geo.current.cx), cy: Math.round(geo.current.cy), u: Math.round(geo.current.u) });
     runRef.current = run;
     setResult(null);
@@ -285,10 +366,11 @@ export default function Game() {
     void lock?.release().catch(() => {});
   }
 
-  async function finish(reason: 'released' | 'lost' | 'hidden' | 'network' | 'rejected') {
+  async function finish(reason: 'released' | 'lost' | 'hidden' | 'network' | 'rejected' | 'offline-unavailable') {
     const run = runRef.current;
     if (!run || run.ending) return;
     run.ending = true;
+    const endedWall = Date.now();
     dlog('finish', { reason, ms: Math.round(performance.now() - run.startedAt), vis: document.visibilityState, focus: document.hasFocus() });
     flushLog();
     if (run.beatTimer) clearTimeout(run.beatTimer);
@@ -307,7 +389,22 @@ export default function Game() {
     let note: string | null = reason === 'released' ? null : NOTES[reason] ?? null;
     let saved = false;
     let previousBest = best;
-    if (run.token) {
+    if (run.offline) {
+      // played without the server: timed on the device, signed, uploaded when online
+      ms = Math.min(Math.round(localMs), MAX_RUN_MS);
+      note = reason === 'released' ? NOTES.offline : note;
+      try {
+        await queueRun(run.offline, ms, run.startedWall, endedWall);
+        void syncOffline();
+      } catch (err) {
+        dlog('offline queue FAILED', (err as Error).name);
+        ms = 0;
+        note = 'Offline-Lauf konnte nicht gesichert werden.';
+      }
+    } else if (!run.token) {
+      // the start never reached the server and there was no permit
+      note = NOTES[run.startFailed === 'offline' ? 'offline-unavailable' : 'network'];
+    } else {
       try {
         const r = await api.end(run.token);
         ms = r.ms;

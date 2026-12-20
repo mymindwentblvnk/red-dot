@@ -13,6 +13,8 @@ initBotId({
     { path: '/api/groups', method: 'POST' },
     { path: '/api/friends', method: 'POST' },
     { path: '/api/logs', method: 'POST' },
+    { path: '/api/run/offline', method: 'POST' },
+    { path: '/api/run/offline-tokens', method: 'POST' },
     { path: '/api/admin/logs', method: 'POST' },
   ],
 });

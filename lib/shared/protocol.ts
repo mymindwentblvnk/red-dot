@@ -21,6 +21,17 @@ export const MAX_GAP_MS = BEAT_MS + 15_000;
 /** Runs are capped at 24 hours. */
 export const MAX_RUN_MS = 24 * 60 * 60 * 1000;
 
+/* ---------- Offline runs ---------- */
+
+/** Start permits the app keeps for offline play, and how often it tops them up. */
+export const OFFLINE_TOKENS = 5;
+/** The app starts an offline run only with a permit younger than this; the server issues them with this expiry. */
+export const OFFLINE_TOKEN_TTL_MS = 3 * 24 * 60 * 60 * 1000;
+/** An offline run can be uploaded this long after its permit was issued. */
+export const OFFLINE_UPLOAD_WINDOW_MS = 37 * 24 * 60 * 60 * 1000;
+/** Device clocks differ from the server's; checks that compare them allow this much. */
+export const CLOCK_SLACK_MS = 15 * 60 * 1000;
+
 export type Vec = [number, number];
 
 /* ---------- Profile ---------- */

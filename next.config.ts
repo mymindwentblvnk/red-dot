@@ -18,7 +18,11 @@ const config: NextConfig = {
   // Node loads them from node_modules as they are.
   serverExternalPackages: ['@google-cloud/firestore', 'google-gax', 'google-auth-library', 'protobufjs'],
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      // the service worker file must always be checked for updates
+      { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, max-age=0' }, { key: 'Service-Worker-Allowed', value: '/' }] },
+    ];
   },
 };
 

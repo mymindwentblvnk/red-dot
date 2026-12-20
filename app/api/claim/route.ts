@@ -1,3 +1,4 @@
+import { FieldValue } from '@google-cloud/firestore';
 import { json, readJson, rejectBots } from '@/lib/server/http';
 import { getUser } from '@/lib/server/auth';
 import { getDb } from '@/lib/server/db';
@@ -31,15 +32,17 @@ export async function POST(req: Request) {
     const playerRef = db.collection('players').doc(user.uid);
     const [playerSnap, boardSnap, ...snaps] = await tx.getAll(playerRef, boardRef(db), ...refs);
     const msList: number[] = [];
+    let offline = 0;
     snaps.forEach((snap, i) => {
       const run = snap.data();
       if (!run || run.uid !== null || run.claimHash !== hashSecret(items[i].secret)) return;
       tx.update(snap.ref, { uid: user.uid, claimHash: null });
       msList.push(run.ms as number);
+      if (run.offline === true) offline++;
       claimed.push(items[i].sid);
     });
     const player = playerSnap.data() as PlayerDoc | undefined;
-    addRuns(tx, db, user.uid, player, msList);
+    addRuns(tx, db, user.uid, player, msList, offline ? { offlineRuns: FieldValue.increment(offline) } : {});
     if (msList.length) {
       const bestMs = Math.max(player?.bestMs ?? 0, ...msList);
       updateBoard(tx, db, boardSnap, { uid: user.uid, ...player, bestMs });

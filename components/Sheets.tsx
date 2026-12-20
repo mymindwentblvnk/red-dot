@@ -882,7 +882,7 @@ function PlayersPanel() {
             {open === p.uid && (
               <div className="actions" onClick={(e) => e.stopPropagation()}>
                 <span className="fine">
-                  {p.runs} Läufe · {p.uid}
+                  {p.runs} Läufe{p.offlineRuns ? ` (${p.offlineRuns} offline)` : ''} · {p.uid}
                   {p.banned ? ' · gesperrt' : ''}
                 </span>
                 <div className="chips">
