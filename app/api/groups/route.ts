@@ -2,13 +2,14 @@ import { FieldValue, type Firestore, type Transaction } from '@google-cloud/fire
 import { json, readJson, rejectBots } from '@/lib/server/http';
 import { getUser } from '@/lib/server/auth';
 import { getDb } from '@/lib/server/db';
-import type { PlayerDoc } from '@/lib/server/players';
+import { uidByName, type PlayerDoc } from '@/lib/server/players';
+import { pairId, type FriendshipDoc } from '@/lib/server/friends-core';
 import { groupBoard, type GroupDoc } from '@/lib/server/groups-core';
 import { GROUPS_PER_OWNER, GROUP_MAX_MEMBERS, cleanGroupName, cleanName } from '@/lib/shared/protocol';
 
 /**
  * Private leaderboards. A group has an owner and members; members see each
- * other's best times. Members are added by their unique player name, so no
+ * other's best times. Members can only be added from the owner's friends (see /api/friends), by their unique player name, so no
  * uid ever leaves the server.
  *
  * GET            -> the groups I am in
@@ -49,6 +50,7 @@ const ERRORS: Record<string, number> = {
   'too-many-groups': 409,
   'owner-cannot-leave': 409,
   'need-name': 409,
+  'not-friend': 409,
 };
 
 export async function POST(req: Request) {
@@ -88,6 +90,8 @@ export async function POST(req: Request) {
         await db.runTransaction(async (tx) => {
           const g = await ownGroup(tx, db, id, user.uid);
           const uid = await uidByName(tx, db, name);
+          const fs = (await tx.get(db.collection('friendships').doc(pairId(user.uid, uid)))).data() as FriendshipDoc | undefined;
+          if (fs?.status !== 'accepted') throw new Error('not-friend');
           if (g.members.includes(uid)) throw new Error('already-member');
           if (g.members.length >= GROUP_MAX_MEMBERS) throw new Error('full');
           tx.update(groupRef(id), { members: FieldValue.arrayUnion(uid) });
@@ -147,11 +151,4 @@ async function ownGroup(tx: Transaction, db: Firestore, id: string, uid: string)
   if (!g || !g.members.includes(uid)) throw new Error('not-found');
   if (g.owner !== uid) throw new Error('not-owner');
   return g;
-}
-
-async function uidByName(tx: Transaction, db: Firestore, name: string): Promise<string> {
-  const snap = await tx.get(db.collection('names').doc(name.toLocaleLowerCase('de')));
-  const uid = snap.get('uid') as string | undefined;
-  if (!uid) throw new Error('no-player');
-  return uid;
 }

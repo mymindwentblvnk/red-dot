@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { api, type AdminData, type AdminPlayer, type Entry, type GroupBoard, type GroupInfo, type Profile } from '@/lib/client/api';
-import { IconAdmin, IconBoard, IconProfile, IconSignIn, IconSignOut } from './Icons';
+import { api, type AdminData, type Friends, type AdminPlayer, type Entry, type GroupBoard, type GroupInfo, type Profile } from '@/lib/client/api';
+import { IconAdmin, IconBoard, IconFriends, IconProfile, IconSignIn, IconSignOut } from './Icons';
 import { signIn, signOut, type User } from '@/lib/client/firebase';
 import { AVATARS, GROUP_NAME_MAX, NAME_MAX, cleanGroupName, cleanName, formatMs } from '@/lib/shared/protocol';
 
@@ -221,6 +221,7 @@ const GROUP_ERRORS: Record<string, string> = {
   'need-name': 'Lege zuerst deinen Namen fest.',
   'bad-name': 'Der Name passt nicht (2 bis 24 Zeichen).',
   'not-found': 'Diese Gruppe gibt es nicht mehr.',
+  'not-friend': 'Nur Freunde können hinzugefügt werden.',
 };
 const groupError = (e: unknown) => GROUP_ERRORS[(e as Error).message] ?? 'Hat nicht geklappt.';
 
@@ -359,14 +360,15 @@ function GroupView({ id, onGone, onChanged }: { id: string; onGone: () => void; 
   const [board, setBoard] = useState<GroupBoard | null>(null);
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [add, setAdd] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
+  const [friends, setFriends] = useState<Friends | null>(null);
 
   const load = () => api.group(id).then(setBoard, () => setFailed(true));
   useEffect(() => {
     void load();
+    api.friends().then(setFriends, () => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
@@ -376,7 +378,6 @@ function GroupView({ id, onGone, onChanged }: { id: string; onGone: () => void; 
     try {
       await api.groupAction(action, { id, name });
       if (action === 'delete' || (action === 'remove' && board?.entries.find((e) => e.me)?.name === name)) return onGone();
-      if (action === 'add') setAdd('');
       await load();
       onChanged();
     } catch (e) {
@@ -389,6 +390,9 @@ function GroupView({ id, onGone, onChanged }: { id: string; onGone: () => void; 
   if (failed) return <p className="muted">Konnte nicht geladen werden.</p>;
   if (!board) return <p className="muted">Lädt …</p>;
   const myName = board.entries.find((e) => e.me)?.name;
+  const inGroup = new Set(board.entries.map((e) => e.name.toLocaleLowerCase('de')));
+  const candidates = friends ? friends.friends.filter((f) => !inGroup.has(f.name.toLocaleLowerCase('de'))) : null;
+  const noFriends = friends?.friends.length === 0;
 
   return (
     <div className="stack">
@@ -397,18 +401,23 @@ function GroupView({ id, onGone, onChanged }: { id: string; onGone: () => void; 
 
       {board.owner && (
         <>
-          <div className="add-row">
-            <input
-              className="name-input"
-              placeholder="Name hinzufügen"
-              maxLength={NAME_MAX}
-              value={add}
-              onChange={(e) => setAdd(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && cleanName(add) && void act('add', add)}
-            />
-            <button className="btn" disabled={busy || !cleanName(add)} onClick={() => void act('add', add)}>
-              Hinzufügen
-            </button>
+          <div className="stack">
+            <p className="fine">Hinzufügen kannst du nur Freunde.</p>
+            {candidates === null ? null : candidates.length > 0 ? (
+              <div className="chips">
+                {candidates.map((f) => (
+                  <button key={f.name} disabled={busy} onClick={() => void act('add', f.name)}>
+                    {f.emoji} {f.name} +
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="muted">
+                {noFriends
+                  ? 'Du hast noch keine Freunde. Frage sie im Menü unter „Freunde“ an.'
+                  : 'Alle deine Freunde sind schon dabei.'}
+              </p>
+            )}
           </div>
           {error && <p className="error">{error}</p>}
           <div className="group-foot">
@@ -440,7 +449,7 @@ function GroupView({ id, onGone, onChanged }: { id: string; onGone: () => void; 
 
 /* ---------- menu ---------- */
 
-export type MenuTarget = 'signin' | 'account' | 'leaderboard' | 'admin';
+export type MenuTarget = 'signin' | 'account' | 'leaderboard' | 'friends' | 'admin';
 
 export function MenuSheet({
   user, profile, onPick, onClose,
@@ -468,6 +477,12 @@ export function MenuSheet({
           <span className="mi"><IconBoard /></span>
           <span>Bestenliste</span>
         </button>
+        {user && (
+          <button onClick={() => onPick('friends')}>
+            <span className="mi"><IconFriends /></span>
+            <span>Freunde</span>
+          </button>
+        )}
         {profile?.admin && (
           <button onClick={() => onPick('admin')}>
             <span className="mi"><IconAdmin /></span>
@@ -487,6 +502,145 @@ export function MenuSheet({
           </button>
         )}
       </nav>
+    </Sheet>
+  );
+}
+
+/* ---------- friends ---------- */
+
+const FRIEND_ERRORS: Record<string, string> = {
+  'no-player': 'Diesen Namen gibt es nicht.',
+  self: 'Das bist du selbst.',
+  'already-friends': 'Ihr seid schon befreundet.',
+  'already-requested': 'Die Anfrage ist schon unterwegs.',
+  'too-many': 'Du hast schon die maximale Zahl an Freunden.',
+  'need-name': 'Lege zuerst deinen Namen fest.',
+  'not-found': 'Diese Anfrage gibt es nicht mehr.',
+  'bad-request': 'Der Name passt nicht (2 bis 16 Zeichen).',
+};
+
+function FriendRow({
+  emoji, name, children,
+}: { emoji: string; name: string; children: ReactNode }) {
+  return (
+    <li className="frow">
+      <span className="who">
+        <span className="e">{emoji}</span>
+        <span className="n">{name}</span>
+      </span>
+      <span className="fact">{children}</span>
+    </li>
+  );
+}
+
+/** Friends: ask by name, confirm requests, remove. Only friends can be added to groups. */
+export function FriendsSheet({ onClose }: { onClose: () => void }) {
+  const [data, setData] = useState<Friends | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+
+  const load = () => api.friends().then(setData, () => setFailed(true));
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function act(action: 'request' | 'accept' | 'decline' | 'cancel' | 'remove', who: string) {
+    setBusy(true);
+    setError('');
+    setInfo('');
+    try {
+      const r = await api.friendAction(action, who);
+      if (action === 'request') {
+        setName('');
+        setInfo(r.status === 'accepted' ? `Du und ${who} seid jetzt befreundet.` : `Anfrage an ${who} gesendet.`);
+      }
+      await load();
+    } catch (e) {
+      setError(FRIEND_ERRORS[(e as Error).message] ?? 'Hat nicht geklappt.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const ask = () => cleanName(name) && void act('request', name);
+
+  return (
+    <Sheet onClose={onClose} label="Freunde">
+      <h2>Freunde</h2>
+      <p className="muted">Eine Anfrage muss von der anderen Person bestätigt werden. Nur Freunde kannst du in Gruppen holen.</p>
+      <div className="add-row">
+        <input
+          className="name-input"
+          placeholder="Name der Person"
+          maxLength={NAME_MAX}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && ask()}
+        />
+        <button className="btn" disabled={busy || !cleanName(name)} onClick={ask}>
+          Anfragen
+        </button>
+      </div>
+      {error && <p className="error">{error}</p>}
+      {info && <p className="fine">{info}</p>}
+      {failed && <p className="muted">Konnte nicht geladen werden.</p>}
+      {!data && !failed && <p className="muted">Lädt …</p>}
+
+      {data && data.incoming.length > 0 && (
+        <section className="fsect">
+          <h3>Anfragen an dich</h3>
+          <ul className="flist">
+            {data.incoming.map((f) => (
+              <FriendRow key={f.name} {...f}>
+                <button className="btn small primary" disabled={busy} onClick={() => void act('accept', f.name)}>
+                  Annehmen
+                </button>
+                <button className="link small" disabled={busy} onClick={() => void act('decline', f.name)}>
+                  Ablehnen
+                </button>
+              </FriendRow>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {data && (
+        <section className="fsect">
+          <h3>Freunde</h3>
+          {data.friends.length === 0 ? (
+            <p className="muted">Noch keine Freunde.</p>
+          ) : (
+            <ul className="flist">
+              {data.friends.map((f) => (
+                <FriendRow key={f.name} {...f}>
+                  <button className="link small" disabled={busy} onClick={() => void act('remove', f.name)}>
+                    Entfernen
+                  </button>
+                </FriendRow>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {data && data.outgoing.length > 0 && (
+        <section className="fsect">
+          <h3>Gesendet</h3>
+          <ul className="flist">
+            {data.outgoing.map((f) => (
+              <FriendRow key={f.name} {...f}>
+                <span className="fine">wartet</span>
+                <button className="link small" disabled={busy} onClick={() => void act('cancel', f.name)}>
+                  Zurückziehen
+                </button>
+              </FriendRow>
+            ))}
+          </ul>
+        </section>
+      )}
     </Sheet>
   );
 }

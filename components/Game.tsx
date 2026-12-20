@@ -7,11 +7,11 @@ import { Effects, dotStyle, milestoneAt } from '@/lib/client/effects';
 import {
   BEAT_MS, DOT_R, ON_DOT_TOLERANCE, formatMs, type Vec,
 } from '@/lib/shared/protocol';
-import { AccountSheet, AdminSheet, LeaderboardSheet, MenuSheet, OnboardingSheet, SignInSheet } from './Sheets';
+import { AccountSheet, AdminSheet, FriendsSheet, LeaderboardSheet, MenuSheet, OnboardingSheet, SignInSheet } from './Sheets';
 
 type Phase = 'idle' | 'holding' | 'result';
 type Result = { ms: number; previousBest: number; note: string | null; saved: boolean };
-type Sheet = 'menu' | 'signin' | 'account' | 'leaderboard' | 'onboarding' | 'admin' | null;
+type Sheet = 'menu' | 'signin' | 'account' | 'leaderboard' | 'onboarding' | 'admin' | 'friends' | null;
 
 /** What a held run needs between frames. Kept out of React state for speed. */
 type Run = {
@@ -422,6 +422,7 @@ export default function Game() {
       {sheet === 'menu' && (
         <MenuSheet user={user} profile={profile} onPick={(t) => setSheet(t)} onClose={() => setSheet(null)} />
       )}
+      {sheet === 'friends' && user && <FriendsSheet onClose={() => setSheet(null)} />}
       {sheet === 'admin' && profile?.admin && <AdminSheet onClose={() => setSheet(null)} />}
       {sheet === 'signin' && <SignInSheet onClose={() => setSheet(null)} />}
       {sheet === 'onboarding' && user && (

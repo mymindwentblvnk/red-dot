@@ -60,3 +60,13 @@ export const IconAdmin = (p: P) => (
     <circle cx="9" cy="17" r="2.5" />
   </Svg>
 );
+
+/** Two people side by side, with a gap between them. */
+export const IconFriends = (p: P) => (
+  <Svg {...p}>
+    <circle cx="8.5" cy="8.5" r="3" />
+    <path d="M3 19.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5" />
+    <circle cx="17.5" cy="9" r="2.5" />
+    <path d="M17 14.3c2.3.2 4 1.8 4 4.2" />
+  </Svg>
+);

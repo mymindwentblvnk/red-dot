@@ -386,6 +386,18 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .menu .mi { width: 1.8rem; flex: none; display: grid; place-items: center; color: var(--muted); }
 .menu button:active .mi { color: var(--fg); }
 
+/* friends */
+.fsect { display: flex; flex-direction: column; gap: 0.3rem; }
+.fsect h3 { font-size: 0.72rem; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.flist { list-style: none; margin: 0; padding: 0; }
+.frow { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.6rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.frow:last-child { border-bottom: 0; }
+.frow .who { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+.frow .e { font-size: 1.3rem; }
+.frow .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fact { display: flex; align-items: center; gap: 0.7rem; flex: none; }
+.btn.small { padding: 0.45rem 0.9rem; font-size: 0.85rem; }
+
 @media (prefers-reduced-motion: reduce) {
   .dot::after, .dot::before { animation: none; }
 }

@@ -28,3 +28,11 @@ export function addRuns(tx: Transaction, db: Firestore, uid: string, current: Pl
     { merge: true },
   );
 }
+
+/** The uid behind a unique player name (inside a transaction), or throws 'no-player'. */
+export async function uidByName(tx: Transaction, db: Firestore, name: string): Promise<string> {
+  const snap = await tx.get(db.collection('names').doc(name.toLocaleLowerCase('de')));
+  const uid = snap.get('uid') as string | undefined;
+  if (!uid) throw new Error('no-player');
+  return uid;
+}
