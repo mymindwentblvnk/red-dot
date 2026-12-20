@@ -1,10 +1,10 @@
-import { FieldValue } from '@google-cloud/firestore';
+import { FieldPath, FieldValue } from '@google-cloud/firestore';
 import { json, readJson, rejectBots } from '@/lib/server/http';
 import { getUser } from '@/lib/server/auth';
 import { getDb } from '@/lib/server/db';
 import { uidByName, type PlayerDoc } from '@/lib/server/players';
 import { pairId, splitFriendships, type FriendshipDoc } from '@/lib/server/friends-core';
-import { FRIENDS_MAX, cleanName } from '@/lib/shared/protocol';
+import { FRIENDS_MAX, NAME_MAX, NAME_MIN, cleanName } from '@/lib/shared/protocol';
 
 /**
  * Friends. Only friends can be added to a group, and a friendship needs the
@@ -12,12 +12,15 @@ import { FRIENDS_MAX, cleanName } from '@/lib/shared/protocol';
  * Players are addressed by their unique name, so no uid reaches the client.
  *
  * GET           -> { friends, incoming, outgoing } as { name, emoji } lists
+ * GET ?q=       -> { suggestions }: named players whose name starts with q (min. 2 letters, max. 8)
  * POST {action} -> request | accept | decline | cancel | remove  (with name)
  */
 export async function GET(req: Request) {
   const user = await getUser(req);
   if (!user) return json({ error: 'unauthenticated' }, 401);
   const db = getDb();
+  const q = new URL(req.url).searchParams.get('q');
+  if (q !== null) return json({ suggestions: await suggest(db, q, user.uid) });
   const snap = await db.collection('friendships').where('users', 'array-contains', user.uid).limit(FRIENDS_MAX + 20).get();
   const split = splitFriendships(snap.docs.map((d) => d.data() as FriendshipDoc), user.uid);
   const uids = [...new Set([...split.friends, ...split.incoming, ...split.outgoing])];
@@ -34,6 +37,28 @@ export async function GET(req: Request) {
       .filter((p): p is { name: string; emoji: string } => !!p)
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
   return json({ friends: list(split.friends), incoming: list(split.incoming), outgoing: list(split.outgoing) });
+}
+
+const SUGGESTIONS = 8;
+
+/** Names start with `q`, looked up by id range on `names/{lowercase name}`. */
+async function suggest(db: ReturnType<typeof getDb>, raw: string, me: string) {
+  const q = raw.normalize('NFC').replace(/\s+/g, ' ').trimStart().slice(0, NAME_MAX).toLocaleLowerCase('de');
+  if ([...q].length < NAME_MIN || q.includes('/')) return [];
+  const snap = await db
+    .collection('names')
+    .where(FieldPath.documentId(), '>=', q)
+    .where(FieldPath.documentId(), '<', q + '\uf8ff')
+    .limit(SUGGESTIONS + 1)
+    .get();
+  const uids = snap.docs.map((d) => d.get('uid') as string).filter((u) => u && u !== me);
+  if (!uids.length) return [];
+  const out: { name: string; emoji: string }[] = [];
+  for (const s of await db.getAll(...uids.map((u) => db.collection('players').doc(u)))) {
+    const p = s.data() as PlayerDoc | undefined;
+    if (p?.name && p.emoji && !p.banned) out.push({ name: p.name, emoji: p.emoji });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, 'de')).slice(0, SUGGESTIONS);
 }
 
 const ERRORS: Record<string, number> = {

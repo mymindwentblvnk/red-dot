@@ -43,6 +43,7 @@ export const api = {
     call<{ ok: true }>('/api/admin/players', { method: 'POST', body: JSON.stringify({ uid, action }) }),
   leaderboard: () => call<{ entries: Entry[] }>('/api/leaderboard'),
   friends: () => call<Friends>('/api/friends'),
+  friendSuggest: (q: string) => call<{ suggestions: Friend[] }>(`/api/friends?q=${encodeURIComponent(q)}`),
   friendAction: (action: FriendAction, name: string) =>
     call<{ ok: true; status: 'pending' | 'accepted' | 'none' }>('/api/friends', { method: 'POST', body: JSON.stringify({ action, name }) }),
   groups: () => call<{ groups: GroupInfo[] }>('/api/groups'),

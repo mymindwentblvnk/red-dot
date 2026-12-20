@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
-import { api, type AdminData, type Friends, type AdminPlayer, type Entry, type GroupBoard, type GroupInfo, type Profile } from '@/lib/client/api';
+import { api, type AdminData, type Friend, type Friends, type AdminPlayer, type Entry, type GroupBoard, type GroupInfo, type Profile } from '@/lib/client/api';
 import { IconAdmin, IconBoard, IconFriends, IconProfile, IconSignIn, IconSignOut } from './Icons';
 import { signIn, signOut, type User } from '@/lib/client/firebase';
 import { AVATARS, GROUP_NAME_MAX, NAME_MAX, cleanGroupName, cleanName, formatMs } from '@/lib/shared/protocol';
@@ -575,6 +575,25 @@ export function FriendsSheet({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
+  const [suggestions, setSuggestions] = useState<Friend[]>([]);
+  const latest = useRef('');
+
+  // suggestions while typing: players whose name starts with the input
+  useEffect(() => {
+    const q = name.trim();
+    latest.current = q;
+    if ([...q].length < 2) {
+      setSuggestions([]);
+      return;
+    }
+    const t = setTimeout(() => {
+      api.friendSuggest(q).then(
+        (r) => latest.current === q && setSuggestions(r.suggestions),
+        () => {},
+      );
+    }, 200);
+    return () => clearTimeout(t);
+  }, [name]);
 
   const load = () => api.friends().then(setData, () => setFailed(true));
   useEffect(() => {
@@ -599,6 +618,7 @@ export function FriendsSheet({ onClose }: { onClose: () => void }) {
     }
   }
 
+  const known = new Set([...(data?.friends ?? []), ...(data?.incoming ?? []), ...(data?.outgoing ?? [])].map((f) => f.name.toLocaleLowerCase('de')));
   const ask = () => cleanName(name) && void act('request', name);
 
   return (
@@ -618,6 +638,15 @@ export function FriendsSheet({ onClose }: { onClose: () => void }) {
           Anfragen
         </button>
       </div>
+      {suggestions.length > 0 && !suggestions.some((f) => f.name.toLocaleLowerCase('de') === name.trim().toLocaleLowerCase('de')) && (
+        <div className="chips" aria-label="Vorschläge">
+          {suggestions.filter((f) => !known.has(f.name.toLocaleLowerCase('de'))).map((f) => (
+            <button key={f.name} disabled={busy} onClick={() => setName(f.name)}>
+              {f.emoji} {f.name}
+            </button>
+          ))}
+        </div>
+      )}
       {error && <p className="error">{error}</p>}
       {info && <p className="fine">{info}</p>}
       {failed && <p className="muted">Konnte nicht geladen werden.</p>}
