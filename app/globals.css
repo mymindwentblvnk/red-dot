@@ -156,7 +156,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .is-holding .chrome { opacity: 0; }
 .is-holding .chrome > * { pointer-events: none; }
 
-.top { top: 0; justify-content: space-between; padding-top: calc(env(safe-area-inset-top) + 1rem); }
+.top { top: 0; justify-content: space-between; padding-top: calc(env(safe-area-inset-top) + 2.1rem); } /* clear of the fade iOS lays under the status bar */
 .bottom {
   bottom: 0;
   flex-direction: column;
