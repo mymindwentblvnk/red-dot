@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type Profile } from '@/lib/client/api';
 import { onUser, type User } from '@/lib/client/firebase';
 import { addRun, loadRuns, localBest, removeRuns, setLocalBest } from '@/lib/client/local';
-import { flushPending, queueRun, refillPermits, takePermit, type Permit } from '@/lib/client/offline';
+import { flushPending, queueRun, refillPermits, returnPermit, takePermit, type Permit } from '@/lib/client/offline';
 import { Effects, dotStyle, milestoneAt } from '@/lib/client/effects';
 import {
   BEAT_MS, DOT_R, MAX_RUN_MS, ON_DOT_TOLERANCE, formatMs, type Vec,
@@ -42,6 +42,7 @@ const NOTES: Record<string, string> = {
 };
 
 /** The server did not answer within this long: the run goes on offline if the app has a permit. */
+const OFFLINE_MIN_MS = 1000;
 const START_TIMEOUT_MS = 6000;
 
 export default function Game() {
@@ -289,8 +290,10 @@ export default function Game() {
       dlog(permit ? 'offline run' : 'offline unavailable', { online: navigator.onLine });
       return !!permit;
     };
-    if (navigator.onLine === false && goOffline()) {
+    if (navigator.onLine === false) {
+      // no connection: never wait for a request that cannot answer
       run.start = Promise.resolve();
+      if (!goOffline()) run.startFailed = 'offline';
     } else {
       const ctl = new AbortController();
       const timeout = window.setTimeout(() => ctl.abort(), START_TIMEOUT_MS);
@@ -319,6 +322,7 @@ export default function Game() {
     setPhase('holding');
     navigator.vibrate?.(8);
     void keepAwake();
+    if (run.startFailed) void finish('offline-unavailable');
   }
 
   function scheduleBeat(run: Run) {
@@ -340,7 +344,7 @@ export default function Game() {
   }
 
   /** Asks the browser to keep the screen on. Silently does nothing where unsupported. */
-  async function keepAwake() {
+  async function keepAwake(attempt = 0) {
     wantWake.current = true;
     if (wakeLock.current || !('wakeLock' in navigator)) return;
     try {
@@ -354,8 +358,14 @@ export default function Game() {
         if (wakeLock.current === lock) wakeLock.current = null;
       });
     } catch (err) {
-      dlog('wakelock denied', (err as Error).name);
-      /* denied, e.g. battery saver: the run continues without it */
+      dlog('wakelock denied', { name: (err as Error).name, try: attempt });
+      // denied (iOS refuses right after the app was resumed, battery saver, ...): try again a few times
+      const wait = [400, 1200, 3000][attempt];
+      if (wait !== undefined) {
+        window.setTimeout(() => {
+          if (wantWake.current && !wakeLock.current) void keepAwake(attempt + 1);
+        }, wait);
+      }
     }
   }
 
@@ -384,7 +394,8 @@ export default function Game() {
     const best = bestRef.current;
     setResult({ ms: localMs, previousBest: best, note: null, saved: false });
 
-    await run.start;
+    // (a failed start has already settled; waiting for it here would wait for itself)
+    if (!run.startFailed) await run.start;
     let ms = 0;
     let note: string | null = reason === 'released' ? null : NOTES[reason] ?? null;
     let saved = false;
@@ -393,7 +404,13 @@ export default function Game() {
       // played without the server: timed on the device, signed, uploaded when online
       ms = Math.min(Math.round(localMs), MAX_RUN_MS);
       note = reason === 'released' ? NOTES.offline : note;
-      try {
+      if (ms < OFFLINE_MIN_MS) {
+        // too short to be worth a permit: give it back, nothing is saved
+        returnPermit(run.offline);
+        dlog('offline run too short', { ms });
+        ms = 0;
+        note = 'Zu kurz – Offline-Läufe zählen ab 1 Sekunde.';
+      } else try {
         await queueRun(run.offline, ms, run.startedWall, endedWall);
         void syncOffline();
       } catch (err) {

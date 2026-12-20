@@ -83,6 +83,12 @@ const valid = (p: Permit, now = Date.now()) => now - p.iat < OFFLINE_TOKEN_TTL_M
 export const permitCount = () => read<Permit>(POOL).filter((p) => valid(p)).length;
 
 /** Takes the newest valid permit, or null. Used when a run has to start without the server. */
+/** Puts an unused permit back (e.g. the run was too short to count). */
+export function returnPermit(p: Permit): void {
+  const pool = read<Permit>(POOL).filter((x) => valid(x) && x.id !== p.id);
+  write(POOL, [...pool, p].slice(-OFFLINE_TOKENS));
+}
+
 export function takePermit(): Permit | null {
   const pool = read<Permit>(POOL).filter((p) => valid(p));
   const p = pool.sort((a, b) => a.iat - b.iat).pop() ?? null;
