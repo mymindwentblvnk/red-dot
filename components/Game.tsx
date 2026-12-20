@@ -380,7 +380,7 @@ export default function Game() {
               </button>
             )}
             <button className="burger" onClick={() => setSheet('menu')} aria-label="Menü">
-              {user && profile?.emoji ? <span className="burger-emoji">{profile.emoji}</span> : <span className="lines" />}
+              <span className="lines" />
             </button>
           </div>
         )}

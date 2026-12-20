@@ -228,7 +228,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .burger .lines::before, .burger .lines::after { content: ''; position: absolute; left: 0; }
 .burger .lines::before { top: -5px; }
 .burger .lines::after { top: 5px; }
-.burger-emoji { font-size: 1.35rem; }
 
 /* ---------- sheets ---------- */
 
@@ -315,7 +314,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .emoji.on { background: rgba(255, 255, 255, 0.16); transform: scale(1.08); }
 
 .account-head { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; padding-top: 0.4rem; }
-.big-emoji { font-size: 3.4rem; }
+.account-icon {
+  display: grid; place-items: center;
+  width: 4.2rem; height: 4.2rem; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06); color: var(--fg);
+}
 .badge { font-size: 0.66rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--red); }
 
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
@@ -356,7 +359,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 }
 .menu button:last-child { border-bottom: 0; }
 .menu button.quiet { color: var(--muted); }
-.menu .mi { width: 1.8rem; text-align: center; font-size: 1.2rem; color: var(--muted); }
+.menu .mi { width: 1.8rem; display: grid; place-items: center; color: var(--muted); }
+.menu button:active .mi { color: var(--fg); }
 
 @media (prefers-reduced-motion: reduce) {
   .dot::after, .dot::before { animation: none; }

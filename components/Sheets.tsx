@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api, type AdminData, type AdminPlayer, type Entry, type Profile } from '@/lib/client/api';
+import { IconAdmin, IconBoard, IconProfile, IconSignIn, IconSignOut } from './Icons';
 import { signIn, signOut, type User } from '@/lib/client/firebase';
 import { AVATARS, NAME_MAX, cleanName, formatMs } from '@/lib/shared/protocol';
 
@@ -161,7 +162,7 @@ export function AccountSheet({ profile, onEdit, onClose }: { profile: Profile; o
   return (
     <Sheet onClose={onClose} label="Profil">
       <div className="account-head">
-        <span className="big-emoji">{profile.emoji}</span>
+        <span className="account-icon"><IconProfile size={34} /></span>
         <h2>{profile.name}</h2>
         {profile.admin && <span className="badge">Admin</span>}
       </div>
@@ -255,22 +256,22 @@ export function MenuSheet({
       <nav className="menu">
         {user ? (
           <button onClick={() => onPick('account')}>
-            <span className="mi">{profile?.emoji ?? '·'}</span>
+            <span className="mi"><IconProfile /></span>
             <span>{profile?.name ?? 'Profil'}</span>
           </button>
         ) : (
           <button onClick={() => onPick('signin')}>
-            <span className="mi">→</span>
+            <span className="mi"><IconSignIn /></span>
             <span>Anmelden</span>
           </button>
         )}
         <button onClick={() => onPick('leaderboard')}>
-          <span className="mi">≡</span>
+          <span className="mi"><IconBoard /></span>
           <span>Bestenliste</span>
         </button>
         {profile?.admin && (
           <button onClick={() => onPick('admin')}>
-            <span className="mi">⚙</span>
+            <span className="mi"><IconAdmin /></span>
             <span>Verwaltung</span>
           </button>
         )}
@@ -282,7 +283,7 @@ export function MenuSheet({
               onClose();
             }}
           >
-            <span className="mi">←</span>
+            <span className="mi"><IconSignOut /></span>
             <span>Abmelden</span>
           </button>
         )}
@@ -355,7 +356,6 @@ function PlayersPanel() {
           <li key={p.uid} className={p.banned ? 'banned' : ''} onClick={() => setOpen(open === p.uid ? null : p.uid)}>
             <div className="row">
               <span className="who">
-                <span className="e">{p.emoji ?? '·'}</span>
                 <span className="n">{p.name ?? <i className="muted">ohne Namen</i>}</span>
               </span>
               <span className="ms">{formatMs(p.bestMs)}</span>
