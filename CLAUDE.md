@@ -19,7 +19,7 @@ The game only checks live that a human is holding the dot. Finger positions are 
 1. Server time only: a run is a chain of HMAC-signed tokens (`/api/run/start` -> `/beat` every 60 s -> `/end`). A heartbeat later than 75 s ends the run at the last valid beat. Heartbeats never touch Firestore; each one is a Vercel function call, so `BEAT_MS` sets the cost of a run (1 call per minute of play).
 2. The dot stays still in the centre and a still finger is fine: players are never forced to move. The client ends the run when the finger leaves the dot for more than 250 ms.
 3. Only trusted pointer events (`isTrusted`), a single pointer, and the tab must stay visible. A Screen Wake Lock keeps the display on during a run (a still finger is not activity for the OS); where it is unavailable the run still works.
-4. Vercel BotID on every write endpoint.
+4. Vercel BotID on every write endpoint (a new write route must also be listed in `instrumentation-client.ts`, or the browser sends no token and the route answers 403 `bot`).
 5. Each run is stored once (`runs/{sid}` via `create()`), so replays fail.
 
 ## Data (Firestore, no client access: rules deny all)
