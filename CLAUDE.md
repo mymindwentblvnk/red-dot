@@ -30,7 +30,7 @@ The game only checks live that a human is holding the dot. Finger positions are 
 - `friendships/{sorted uid pair}`: users (both uids), requester, status (pending | accepted). A request needs the other player's confirmation (`/api/friends`, addressed by unique name). Only friends can be added to a group (`/api/groups` add -> `not-friend`).
 - `meta/leaderboard`: the top 100 as one document, so the leaderboard costs one read. Updated in transactions when a named player sets a new best, claims runs or renames; rebuilt from `players` after admin actions or if missing (`lib/server/board.ts`).
 
-Menu (side panel from the right): Profil/Anmelden, Bestenliste, Freunde, Verwaltung, Abmelden.
+Menu (side panel from the right): Profil/Anmelden, Bestenliste, Freunde, Verwaltung, Protokoll, Abmelden. Protokoll = on-device diagnostic log (`lib/client/debuglog.ts`, localStorage ring buffer, copied by the player; never sent).
 
 Admin (menu -> Verwaltung, only for `ADMIN_EMAIL`): hide/unhide players, reset a name, reset a best time.
 

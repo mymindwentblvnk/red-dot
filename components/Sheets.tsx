@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { api, type AdminData, type Friend, type Friends, type AdminPlayer, type Entry, type GroupBoard, type GroupInfo, type Profile } from '@/lib/client/api';
-import { IconAdmin, IconBoard, IconFriends, IconProfile, IconSignIn, IconSignOut } from './Icons';
+import { IconAdmin, IconBoard, IconFriends, IconLog, IconProfile, IconSignIn, IconSignOut } from './Icons';
+import { clearLog, flushLog, logText } from '@/lib/client/debuglog';
 import { signIn, signOut, type User } from '@/lib/client/firebase';
 import { AVATARS, GROUP_NAME_MAX, NAME_MAX, cleanGroupName, cleanName, formatMs } from '@/lib/shared/protocol';
 
@@ -483,7 +484,7 @@ function GroupView({ id, onGone, onChanged }: { id: string; onGone: () => void; 
 
 /* ---------- menu ---------- */
 
-export type MenuTarget = 'signin' | 'account' | 'leaderboard' | 'friends' | 'admin';
+export type MenuTarget = 'signin' | 'account' | 'leaderboard' | 'friends' | 'diag' | 'admin';
 
 export function MenuSheet({
   user, profile, onPick, onClose,
@@ -523,6 +524,10 @@ export function MenuSheet({
             <span>Verwaltung</span>
           </button>
         )}
+        <button className="quiet" onClick={() => onPick('diag')}>
+          <span className="mi"><IconLog /></span>
+          <span>Protokoll</span>
+        </button>
         {user && (
           <button
             className="quiet"
@@ -536,6 +541,72 @@ export function MenuSheet({
           </button>
         )}
       </nav>
+    </Sheet>
+  );
+}
+
+/* ---------- diagnostic log ---------- */
+
+/** The on-device log for run problems: copy or share it, nothing is sent automatically. */
+export function DiagSheet({ onClose }: { onClose: () => void }) {
+  const [text, setText] = useState('');
+  const [msg, setMsg] = useState('');
+  const box = useRef<HTMLTextAreaElement>(null);
+  const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
+
+  useEffect(() => {
+    flushLog();
+    setText(logText());
+  }, []);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setMsg('Kopiert.');
+    } catch {
+      // older browsers: select the text so it can be copied by hand
+      box.current?.focus();
+      box.current?.select();
+      setMsg(document.execCommand?.('copy') ? 'Kopiert.' : 'Text ist markiert, bitte selbst kopieren.');
+    }
+  }
+  async function share() {
+    try {
+      await navigator.share({ title: 'Red Dot Protokoll', text });
+    } catch {
+      /* cancelled */
+    }
+  }
+
+  return (
+    <Sheet onClose={onClose} label="Protokoll">
+      <h2>Protokoll</h2>
+      <p className="muted">
+        Hält technische Ereignisse der letzten Läufe fest (Berührungen, App-Wechsel, Verbindung). Es enthält keine Namen und wird nicht automatisch gesendet.
+        Spiele einen Lauf, öffne diese Seite und sende den Text weiter.
+      </p>
+      <textarea ref={box} className="logbox" readOnly value={text} spellCheck={false} />
+      <div className="add-row">
+        <button className="btn primary" onClick={() => void copy()}>
+          Kopieren
+        </button>
+        {canShare && (
+          <button className="btn" onClick={() => void share()}>
+            Teilen
+          </button>
+        )}
+        <button
+          className="btn"
+          onClick={() => {
+            clearLog();
+            setText(logText());
+            setMsg('Gelöscht.');
+          }}
+        >
+          Löschen
+        </button>
+      </div>
+      {msg && <p className="fine">{msg}</p>}
     </Sheet>
   );
 }

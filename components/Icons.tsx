@@ -70,3 +70,11 @@ export const IconFriends = (p: P) => (
     <path d="M17 14.3c2.3.2 4 1.8 4 4.2" />
   </Svg>
 );
+
+/** A page with lines: the diagnostic log. */
+export const IconLog = (p: P) => (
+  <Svg {...p}>
+    <rect x="5" y="3.5" width="14" height="17" rx="2" />
+    <path d="M9 9h6M9 13h6M9 17h3" />
+  </Svg>
+);

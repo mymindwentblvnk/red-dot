@@ -7,11 +7,12 @@ import { Effects, dotStyle, milestoneAt } from '@/lib/client/effects';
 import {
   BEAT_MS, DOT_R, ON_DOT_TOLERANCE, formatMs, type Vec,
 } from '@/lib/shared/protocol';
-import { AccountSheet, AdminSheet, FriendsSheet, LeaderboardSheet, MenuSheet, OnboardingSheet, SignInSheet } from './Sheets';
+import { dlog, flushLog } from '@/lib/client/debuglog';
+import { AccountSheet, AdminSheet, DiagSheet, FriendsSheet, LeaderboardSheet, MenuSheet, OnboardingSheet, SignInSheet } from './Sheets';
 
 type Phase = 'idle' | 'holding' | 'result';
 type Result = { ms: number; previousBest: number; note: string | null; saved: boolean };
-type Sheet = 'menu' | 'signin' | 'account' | 'leaderboard' | 'onboarding' | 'admin' | 'friends' | null;
+type Sheet = 'menu' | 'diag' | 'signin' | 'account' | 'leaderboard' | 'onboarding' | 'admin' | 'friends' | null;
 
 /** What a held run needs between frames. Kept out of React state for speed. */
 type Run = {
@@ -172,6 +173,7 @@ export default function Game() {
     const off = Math.hypot(f[0] - dot[0], f[1] - dot[1]) > DOT_R * ON_DOT_TOLERANCE;
 
     if (off) {
+      if (run.offSince === null) dlog('off-dot', { dist: +Math.hypot(f[0] - dot[0], f[1] - dot[1]).toFixed(3), x: Math.round(run.finger.x), y: Math.round(run.finger.y), win: `${window.innerWidth}x${window.innerHeight}` });
       run.offSince ??= now;
       if (now - run.offSince > 250) void finish('lost');
     } else {
@@ -181,6 +183,7 @@ export default function Game() {
     const whole = Math.floor(s);
     if (!run.shown.has(whole)) {
       run.shown.add(whole);
+      dlog('sec', { s: whole, x: Math.round(run.finger.x), y: Math.round(run.finger.y), dist: +Math.hypot(f[0] - dot[0], f[1] - dot[1]).toFixed(3), win: `${window.innerWidth}x${window.innerHeight}` });
       const m = milestoneAt(whole);
       if (m) {
         if (m.buzz) navigator.vibrate?.(m.buzz);
@@ -217,12 +220,17 @@ export default function Game() {
     };
     run.start = api.start().then(
       (r) => {
+        dlog('api-start ok', { ms: Math.round(performance.now() - run.startedAt) });
         run.token = r.token;
         run.claimSecret = r.claimSecret;
         scheduleBeat(run);
       },
-      () => void finish('network'),
+      (err) => {
+        dlog('api-start FAILED', { error: (err as Error).message, status: (err as { status?: number }).status });
+        void finish('network');
+      },
     );
+    dlog('run-begin', { win: `${window.innerWidth}x${window.innerHeight}`, cx: Math.round(geo.current.cx), cy: Math.round(geo.current.cy), u: Math.round(geo.current.u) });
     runRef.current = run;
     setResult(null);
     setPhase('holding');
@@ -235,12 +243,14 @@ export default function Game() {
       if (run.ending || !run.token) return;
       try {
         const r = await api.beat(run.token);
+        dlog('api-beat ok', { elapsed: r.elapsed });
         if (run.ending) return;
         run.token = r.token;
         scheduleBeat(run);
       } catch (err) {
         // the server answered but did not accept the heartbeat: that is not a network problem
         const status = (err as { status?: number }).status;
+        dlog('api-beat FAILED', { error: (err as Error).message, status });
         void finish(status && status < 500 ? 'rejected' : 'network');
       }
     }, BEAT_MS);
@@ -255,10 +265,13 @@ export default function Game() {
       // the run may already be over by the time the lock arrives
       if (!wantWake.current) return void lock.release();
       wakeLock.current = lock;
+      dlog('wakelock acquired');
       lock.addEventListener('release', () => {
+        dlog('wakelock released');
         if (wakeLock.current === lock) wakeLock.current = null;
       });
-    } catch {
+    } catch (err) {
+      dlog('wakelock denied', (err as Error).message);
       /* denied, e.g. battery saver: the run continues without it */
     }
   }
@@ -274,6 +287,8 @@ export default function Game() {
     const run = runRef.current;
     if (!run || run.ending) return;
     run.ending = true;
+    dlog('finish', { reason, ms: Math.round(performance.now() - run.startedAt), vis: document.visibilityState, focus: document.hasFocus() });
+    flushLog();
     if (run.beatTimer) clearTimeout(run.beatTimer);
     letSleep();
     const localMs = performance.now() - run.startedAt;
@@ -294,10 +309,12 @@ export default function Game() {
         const r = await api.end(run.token);
         ms = r.ms;
         saved = true;
+        dlog('api-end ok', { ms: r.ms, cut: r.cut });
         if (r.cut && !note) note = 'Letzte Sekunden nicht bestätigt';
         if (user) previousBest = Math.max(previousBest, r.previousBest);
         if (!user && run.claimSecret) addRun({ sid: r.sid, secret: run.claimSecret, ms, at: Date.now() });
-      } catch {
+      } catch (err) {
+        dlog('api-end FAILED', { error: (err as Error).message, status: (err as { status?: number }).status });
         note = NOTES.network;
       }
     }
@@ -313,10 +330,20 @@ export default function Game() {
   /* ---------- input ---------- */
 
   function onPointerDown(e: React.PointerEvent) {
-    if (!e.isTrusted || !e.isPrimary || runRef.current || sheetRef.current) return;
-    if (performance.now() < cooldownUntil.current) return;
     const { cx, cy, u } = geo.current;
-    if (Math.hypot(e.clientX - cx, e.clientY - cy) > DOT_R * u) return;
+    const dist = Math.hypot(e.clientX - cx, e.clientY - cy) / u;
+    const info = {
+      type: e.pointerType, id: e.pointerId, primary: e.isPrimary, trusted: e.isTrusted,
+      x: Math.round(e.clientX), y: Math.round(e.clientY), dist: +dist.toFixed(3),
+      w: Math.round(e.width), h: Math.round(e.height), pressure: e.pressure,
+    };
+    if (!e.isTrusted || !e.isPrimary || runRef.current || sheetRef.current) {
+      dlog('down-ignored', { ...info, run: !!runRef.current, sheet: sheetRef.current });
+      return;
+    }
+    if (performance.now() < cooldownUntil.current) return void dlog('down-ignored', { ...info, why: 'cooldown' });
+    if (dist > DOT_R) return void dlog('down-ignored', { ...info, why: 'outside dot' });
+    dlog('down', info);
     e.preventDefault();
     stageRef.current?.setPointerCapture(e.pointerId);
     begin(e);
@@ -332,14 +359,36 @@ export default function Game() {
   function onPointerEnd(e: React.PointerEvent) {
     const run = runRef.current;
     if (!run || e.pointerId !== run.pointerId) return;
+    dlog('pointer-end', { type: e.type, id: e.pointerId, x: Math.round(e.clientX), y: Math.round(e.clientY), pressure: e.pressure, ms: Math.round(performance.now() - run.startedAt) });
     void finish('released');
   }
 
   useEffect(() => {
-    const hide = () => document.visibilityState === 'hidden' && void finish('hidden');
-    const blur = () => void finish('hidden');
+    const hide = () => {
+      dlog('visibilitychange', document.visibilityState);
+      if (document.visibilityState === 'hidden') void finish('hidden');
+    };
+    const blur = () => {
+      dlog('window blur', { active: document.activeElement?.tagName });
+      void finish('hidden');
+    };
+    const note = (name: string) => () => dlog(name, { win: `${window.innerWidth}x${window.innerHeight}` });
+    const extra: [EventTarget, string, () => void][] = [
+      [window, 'focus', note('window focus')],
+      [window, 'pagehide', () => { dlog('pagehide'); flushLog(); }],
+      [window, 'resize', note('resize')],
+      [window, 'orientationchange', note('orientationchange')],
+      [document, 'freeze', note('freeze')],
+    ];
+    for (const [t, n, f] of extra) t.addEventListener(n, f);
     document.addEventListener('visibilitychange', hide);
     window.addEventListener('blur', blur);
+    const touch = (ev: TouchEvent) => {
+      if (runRef.current) dlog(ev.type, { touches: ev.touches.length, changed: ev.changedTouches.length });
+    };
+    const stageEl = stageRef.current!;
+    stageEl.addEventListener('touchcancel', touch);
+    stageEl.addEventListener('touchend', touch);
     // iOS: stop long-press callouts and scrolling everywhere
     const stop = (ev: TouchEvent) => ev.preventDefault();
     const stage = stageRef.current!;
@@ -348,6 +397,9 @@ export default function Game() {
     return () => {
       document.removeEventListener('visibilitychange', hide);
       window.removeEventListener('blur', blur);
+      for (const [t, n, f] of extra) t.removeEventListener(n, f);
+      stageEl.removeEventListener('touchcancel', touch);
+      stageEl.removeEventListener('touchend', touch);
       stage.removeEventListener('touchstart', stop);
       stage.removeEventListener('touchmove', stop);
     };
@@ -422,6 +474,7 @@ export default function Game() {
       {sheet === 'menu' && (
         <MenuSheet user={user} profile={profile} onPick={(t) => setSheet(t)} onClose={() => setSheet(null)} />
       )}
+      {sheet === 'diag' && <DiagSheet onClose={() => setSheet(null)} />}
       {sheet === 'friends' && user && <FriendsSheet onClose={() => setSheet(null)} />}
       {sheet === 'admin' && profile?.admin && <AdminSheet onClose={() => setSheet(null)} />}
       {sheet === 'signin' && <SignInSheet onClose={() => setSheet(null)} />}
