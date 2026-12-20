@@ -285,7 +285,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { transform: translateY(100%); } }
 
-.grabber { width: 2.4rem; height: 0.3rem; border-radius: 1rem; background: rgba(255, 255, 255, 0.2); align-self: center; margin-bottom: 0.4rem; }
+.grab { touch-action: none; display: flex; justify-content: center; padding: 0.7rem 0 0.9rem; margin: -0.7rem 0 -0.5rem; cursor: grab; }
+.grabber { width: 2.4rem; height: 0.3rem; border-radius: 1rem; background: rgba(255, 255, 255, 0.2); }
 .sheet h2 { font-size: 1.35rem; font-weight: 600; letter-spacing: -0.01em; }
 .muted { color: var(--muted); font-size: 0.92rem; line-height: 1.45; }
 .fine { color: var(--muted); font-size: 0.76rem; line-height: 1.4; }

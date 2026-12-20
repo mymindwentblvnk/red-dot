@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { api, type AdminData, type Friends, type AdminPlayer, type Entry, type GroupBoard, type GroupInfo, type Profile } from '@/lib/client/api';
 import { IconAdmin, IconBoard, IconFriends, IconProfile, IconSignIn, IconSignOut } from './Icons';
 import { signIn, signOut, type User } from '@/lib/client/firebase';
@@ -20,10 +20,44 @@ function Sheet({
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [close]);
+
+  // The grabber drags the sheet down; far enough (or fast enough) closes it.
+  const sheetEl = useRef<HTMLElement>(null);
+  const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
+  const down = (e: RPointerEvent) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { y: e.clientY, t: e.timeStamp, dy: 0 };
+    if (sheetEl.current) sheetEl.current.style.transition = 'none';
+  };
+  const move = (e: RPointerEvent) => {
+    const d = drag.current;
+    if (!d || !sheetEl.current) return;
+    d.dy = Math.max(0, e.clientY - d.y);
+    sheetEl.current.style.transform = `translateY(${d.dy}px)`;
+  };
+  const up = (e: RPointerEvent) => {
+    const d = drag.current;
+    const el = sheetEl.current;
+    drag.current = null;
+    if (!d || !el) return;
+    const fast = d.dy > 30 && d.dy / Math.max(1, e.timeStamp - d.t) > 0.5; // px per ms
+    el.style.transition = 'transform 0.2s ease';
+    if (d.dy > 110 || fast) {
+      el.style.transform = 'translateY(100%)';
+      setTimeout(() => onClose?.(), 190);
+    } else {
+      el.style.transform = '';
+    }
+  };
+
   return (
     <div className={`sheet-backdrop${side ? ' side' : ''}${closing ? ' closing' : ''}`} onClick={close}>
-      <section className={`sheet${side ? ' side' : ''}`} role="dialog" aria-label={label} onClick={(e) => e.stopPropagation()}>
-        {!side && <div className="grabber" />}
+      <section ref={sheetEl} className={`sheet${side ? ' side' : ''}`} role="dialog" aria-label={label} onClick={(e) => e.stopPropagation()}>
+        {!side && (
+          <div className="grab" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+            <div className="grabber" />
+          </div>
+        )}
         {children}
       </section>
     </div>
