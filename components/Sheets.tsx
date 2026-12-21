@@ -225,7 +225,9 @@ export function AccountSheet({ profile, onEdit, onClose }: { profile: Profile; o
   return (
     <Sheet onClose={onClose} label="Profil">
       <div className="account-head">
-        <span className="account-icon"><IconProfile size={34} /></span>
+        <span className="account-icon">
+          {profile.emoji ? <span className="account-emoji">{profile.emoji}</span> : <IconProfile size={34} />}
+        </span>
         <h2>{profile.name}</h2>
         {profile.admin && <span className="badge">Admin</span>}
       </div>

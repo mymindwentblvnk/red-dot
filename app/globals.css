@@ -344,6 +344,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   width: 4.2rem; height: 4.2rem; border-radius: 50%;
   background: rgba(255, 255, 255, 0.06); color: var(--fg);
 }
+.account-emoji { font-size: 2.3rem; line-height: 1; }
 .badge { font-size: 0.66rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--red); }
 
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
