@@ -90,6 +90,7 @@ export function logText(): string {
   // Only Red Dot's own events plus what every website sees anyway (browser, screen, touch). Nothing about other tabs or apps.
   const head = [
     `Red Dot Problembericht, erstellt ${new Date().toISOString()}`,
+    `Version: ${process.env.NEXT_PUBLIC_BUILD ?? 'unbekannt'}`,
     `UA: ${navigator.userAgent}`,
     `Bildschirm: ${screen.width}x${screen.height}, Fenster: ${window.innerWidth}x${window.innerHeight}, dpr ${window.devicePixelRatio}`,
     `Touchpunkte max: ${navigator.maxTouchPoints}, WakeLock: ${'wakeLock' in navigator}, installiert (Standalone): ${window.matchMedia('(display-mode: standalone)').matches}`,

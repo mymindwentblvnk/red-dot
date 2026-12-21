@@ -10,7 +10,11 @@ const securityHeaders = [
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
 ];
 
+// Shown in the problem report, so it is clear which build a device is running (a home-screen app can be stale)
+const build = `${(process.env.GITHUB_SHA ?? '').slice(0, 7)} ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`.trim();
+
 const config: NextConfig = {
+  env: { NEXT_PUBLIC_BUILD: build },
   poweredByHeader: false,
   devIndicators: false,
   // Google's client libraries break when bundled (protobufjs, e.g. writing the
