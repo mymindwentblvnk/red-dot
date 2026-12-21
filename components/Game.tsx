@@ -492,10 +492,10 @@ export default function Game() {
       dlog('visibilitychange', document.visibilityState);
       if (document.visibilityState === 'hidden') void finish('hidden');
     };
-    const blur = () => {
-      dlog('window blur');
-      void finish('hidden');
-    };
+    // A blur alone (a pop-up, a heads-up notification, the Samsung edge panel) does not end a run:
+    // as long as the page is visible, the finger on the dot is what counts. Leaving the page
+    // (visibilitychange) and a cancelled touch (pointercancel) still end it.
+    const blur = () => dlog('window blur', { vis: document.visibilityState, focus: document.hasFocus() });
     const note = (name: string) => () => dlog(name, { win: `${window.innerWidth}x${window.innerHeight}` });
     const extra: [EventTarget, string, () => void][] = [
       [window, 'focus', note('window focus')],
