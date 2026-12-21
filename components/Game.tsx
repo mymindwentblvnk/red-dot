@@ -31,7 +31,13 @@ type Run = {
   startFailed: 'network' | 'offline' | null;
   ending: boolean;
   shown: Set<number>;
+  pausedAt: number | null; // performance.now() of a touch the system cancelled; the run waits for a new press
+  pauseTimer: number | null;
+  resumes: number;
 };
+
+const PAUSE_MS = 3000; // after a touch the system cancelled, the player has this long to press the dot again
+const MAX_RESUMES = 3;
 
 const NOTES: Record<string, string> = {
   lost: 'Punkt verloren',
@@ -64,6 +70,7 @@ export default function Game() {
   const wantWake = useRef(false);
 
   const [phase, setPhase] = useState<Phase>('idle');
+  const [paused, setPaused] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -283,6 +290,9 @@ export default function Game() {
       startedWall: Date.now(),
       offline: null,
       startFailed: null,
+      pausedAt: null,
+      pauseTimer: null,
+      resumes: 0,
     };
     // Without a connection the run starts offline with a permit; with one, the server starts it.
     const goOffline = () => {
@@ -385,12 +395,16 @@ export default function Game() {
     const run = runRef.current;
     if (!run || run.ending) return;
     run.ending = true;
-    const endedWall = Date.now();
-    dlog('finish', { reason, ms: Math.round(performance.now() - run.startedAt), vis: document.visibilityState, focus: document.hasFocus() });
+    if (run.pauseTimer) clearTimeout(run.pauseTimer);
+    setPaused(false);
+    // a run waiting for a new press ends at the moment the system cancelled the touch
+    const endAt = run.pausedAt ?? performance.now();
+    const endedWall = Date.now() - (performance.now() - endAt);
+    dlog('finish', { reason, ms: Math.round(endAt - run.startedAt), vis: document.visibilityState, focus: document.hasFocus() });
     flushLog();
     if (run.beatTimer) clearTimeout(run.beatTimer);
     letSleep();
-    const localMs = performance.now() - run.startedAt;
+    const localMs = endAt - run.startedAt;
     frozenRef.current = localMs / 1000;
     if (timerRef.current) timerRef.current.textContent = formatMs(localMs);
     cooldownUntil.current = performance.now() + 700;
@@ -460,6 +474,22 @@ export default function Game() {
       x: Math.round(e.clientX), y: Math.round(e.clientY), dist: +dist.toFixed(3),
       w: Math.round(e.width), h: Math.round(e.height), pressure: e.pressure,
     };
+    const waiting = runRef.current;
+    if (waiting && waiting.pausedAt !== null && !waiting.ending && e.isTrusted && e.isPrimary && dist <= DOT_R) {
+      // the system cancelled the touch, the player puts the finger back: the same run goes on
+      if (waiting.pauseTimer) clearTimeout(waiting.pauseTimer);
+      dlog('resumed', { ...info, gap: Math.round(performance.now() - waiting.pausedAt) });
+      waiting.pausedAt = null;
+      waiting.pauseTimer = null;
+      waiting.resumes++;
+      waiting.pointerId = e.pointerId;
+      waiting.finger = { x: e.clientX, y: e.clientY };
+      waiting.offSince = null;
+      e.preventDefault();
+      stageRef.current?.setPointerCapture(e.pointerId);
+      setPaused(false);
+      return;
+    }
     if (!e.isTrusted || !e.isPrimary || runRef.current || sheetRef.current) {
       dlog('down-ignored', { ...info, run: !!runRef.current, sheet: sheetRef.current });
       return;
@@ -483,7 +513,16 @@ export default function Game() {
   function onPointerEnd(e: React.PointerEvent) {
     const run = runRef.current;
     if (!run || e.pointerId !== run.pointerId) return;
+    if (run.pausedAt !== null) return; // already waiting (the lostpointercapture after a cancel)
     dlog('pointer-end', { type: e.type, id: e.pointerId, x: Math.round(e.clientX), y: Math.round(e.clientY), pressure: e.pressure, ms: Math.round(performance.now() - run.startedAt) });
+    if (e.type === 'pointercancel' && !run.ending && run.resumes < MAX_RESUMES && document.visibilityState === 'visible') {
+      // the system took the touch away (notification, pop-up): wait a moment for a new press
+      run.pausedAt = performance.now();
+      run.pauseTimer = window.setTimeout(() => void finish('released'), PAUSE_MS);
+      setPaused(true);
+      dlog('pointer-cancel: waiting for a new press', { resumes: run.resumes });
+      return;
+    }
     void finish('released');
   }
 
@@ -576,6 +615,7 @@ export default function Game() {
           0:00.0
         </div>
         <div ref={dotRef} className="dot" />
+        {paused && <p className="pause-hint">Finger wieder auflegen</p>}
         <div ref={toastRef} className="toast" />
       </div>
 
