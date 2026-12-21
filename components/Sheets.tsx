@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointer
 import { api, type SentLog, type AdminData, type Friend, type Friends, type AdminPlayer, type Entry, type GroupBoard, type GroupInfo, type Profile } from '@/lib/client/api';
 import { IconAdmin, IconBoard, IconFriends, IconLog, IconProfile, IconSignIn, IconSignOut } from './Icons';
 import { clearLog, flushLog, logText } from '@/lib/client/debuglog';
-import { signIn, signOut, type User } from '@/lib/client/firebase';
+import { deleteOwnAccount, signIn, signOut, type User } from '@/lib/client/firebase';
 import { AVATARS, GROUP_NAME_MAX, NAME_MAX, cleanGroupName, cleanName, formatMs } from '@/lib/shared/protocol';
 
 function Sheet({
@@ -203,6 +203,25 @@ export function OnboardingSheet({
 /* ---------- account ---------- */
 
 export function AccountSheet({ profile, onEdit, onClose }: { profile: Profile; onEdit: () => void; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function remove() {
+    if (!confirm(`Konto „${profile.name}“ wirklich löschen?\n\nProfil, Name, alle ${profile.runs} Läufe, Bestzeit, Freundschaften und deine Gruppen werden unwiderruflich gelöscht.`)) return;
+    setBusy(true);
+    setError('');
+    try {
+      const r = await api.deleteAccount();
+      if (!r.account) await deleteOwnAccount(); // the server may not be allowed to; best effort here
+      await signOut();
+      onClose();
+    } catch (e) {
+      setError((e as { status?: number }).status === 403 ? 'Gesperrte Konten kann nur der Admin löschen.' : 'Löschen hat nicht geklappt.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <Sheet onClose={onClose} label="Profil">
       <div className="account-head">
@@ -240,6 +259,10 @@ export function AccountSheet({ profile, onEdit, onClose }: { profile: Profile; o
           }}
         >
           Abmelden
+        </button>
+        {error && <p className="error">{error}</p>}
+        <button className="link small danger" disabled={busy} onClick={remove}>
+          {busy ? 'Lösche …' : 'Konto löschen'}
         </button>
       </div>
     </Sheet>

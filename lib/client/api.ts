@@ -49,6 +49,7 @@ export const api = {
   adminPlayers: () => call<AdminData>('/api/admin/players'),
   adminAction: (uid: string, action: 'ban' | 'unban' | 'reset-name' | 'reset-best' | 'delete') =>
     call<{ ok: true; account?: boolean }>('/api/admin/players', { method: 'POST', body: JSON.stringify({ uid, action }) }),
+  deleteAccount: () => call<{ ok: true; account: boolean }>('/api/profile/delete', { method: 'POST', body: '{}' }),
   sendLog: (text: string) => call<{ ok: true }>('/api/logs', { method: 'POST', body: JSON.stringify({ text }) }),
   adminLogs: () => call<{ logs: SentLog[] }>('/api/admin/logs'),
   adminDeleteLog: (uid: string) =>

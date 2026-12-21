@@ -41,7 +41,7 @@ Runs also work without a connection, and they count on the leaderboard like onli
 
 Menu (side panel from the right): Profil/Anmelden, Bestenliste, Freunde, Verwaltung, Problem melden, Abmelden. Problem melden = on-device diagnostic log (`lib/client/debuglog.ts`, localStorage, last 10 runs with their own sections, the player can send it to the admin, copy or share it).
 
-Admin (menu -> Verwaltung, only for `ADMIN_EMAIL`): hide/unhide players, reset a name, reset a best time, delete a player completely (`lib/server/delete-user.ts`: profile, unique name, runs, friendships, own groups, membership in other groups, problem report; then the Google sign-in account via Identity Toolkit, which only works if the runtime service account may do that, otherwise the data is gone and the account stays). The admin cannot delete themselves.
+Admin (menu -> Verwaltung, only for `ADMIN_EMAIL`): hide/unhide players, reset a name, reset a best time, delete a player completely (`lib/server/delete-user.ts`: profile, unique name, runs, friendships, own groups, membership in other groups, problem report; then the Google sign-in account via Identity Toolkit, which only works if the runtime service account may do that, otherwise the data is gone and the account stays). The admin cannot delete themselves here. Players delete their own account under Profil -> Konto löschen (`/api/profile/delete`, same data removal; banned players cannot, so a ban cannot be shaken off; if the server may not delete the Google account, the app tries `deleteUser` itself).
 
 Screenshots in `docs/screenshots` are taken with Playwright against `next dev` (BotID is skipped there) with the game API mocked, so no data is written.
 

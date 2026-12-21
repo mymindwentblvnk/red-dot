@@ -437,5 +437,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .group-foot { display: flex; justify-content: space-between; gap: 1rem; padding-top: 0.2rem; }
 .link { font-size: 0.85rem; color: var(--muted); padding: 0.3rem 0; }
 .link.danger { color: #ff6b5f; margin-left: auto; }
+.stack > .link.danger { margin-left: 0; }
 .link:disabled { opacity: 0.4; }
 .stack > .name-input { flex: none; }

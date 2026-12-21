@@ -9,6 +9,7 @@ initBotId({
     { path: '/api/run/end', method: 'POST' },
     { path: '/api/claim', method: 'POST' },
     { path: '/api/profile', method: 'POST' },
+    { path: '/api/profile/delete', method: 'POST' },
     { path: '/api/admin/players', method: 'POST' },
     { path: '/api/groups', method: 'POST' },
     { path: '/api/friends', method: 'POST' },

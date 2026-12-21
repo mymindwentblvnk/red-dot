@@ -2,7 +2,7 @@
 import { initializeApp, getApps } from 'firebase/app';
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signOut as fbSignOut,
-  onAuthStateChanged, type User,
+  onAuthStateChanged, deleteUser, type User,
 } from 'firebase/auth';
 import { firebaseConfig } from '../config';
 
@@ -17,5 +17,16 @@ export async function signIn() {
 }
 
 export const signOut = () => fbSignOut(auth);
+
+/** Deletes the sign-in account itself; Firebase only allows it shortly after signing in. */
+export async function deleteOwnAccount(): Promise<boolean> {
+  try {
+    if (!auth.currentUser) return false;
+    await deleteUser(auth.currentUser);
+    return true;
+  } catch {
+    return false;
+  }
+}
 export const onUser = (cb: (u: User | null) => void) => onAuthStateChanged(auth, cb);
 export type { User };
