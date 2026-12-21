@@ -37,7 +37,6 @@ type Run = {
 };
 
 const PAUSE_MS = 3000; // after a touch the system cancelled, the player has this long to press the dot again
-const MAX_RESUMES = 3;
 
 const NOTES: Record<string, string> = {
   lost: 'Punkt verloren',
@@ -515,7 +514,7 @@ export default function Game() {
     if (!run || e.pointerId !== run.pointerId) return;
     if (run.pausedAt !== null) return; // already waiting (the lostpointercapture after a cancel)
     dlog('pointer-end', { type: e.type, id: e.pointerId, x: Math.round(e.clientX), y: Math.round(e.clientY), pressure: e.pressure, ms: Math.round(performance.now() - run.startedAt) });
-    if (e.type === 'pointercancel' && !run.ending && run.resumes < MAX_RESUMES && document.visibilityState === 'visible') {
+    if (e.type === 'pointercancel' && !run.ending && document.visibilityState === 'visible') {
       // the system took the touch away (notification, pop-up): wait a moment for a new press
       run.pausedAt = performance.now();
       run.pauseTimer = window.setTimeout(() => void finish('released'), PAUSE_MS);
