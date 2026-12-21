@@ -3,6 +3,7 @@ import { json, readJson, rejectBots } from '@/lib/server/http';
 import { getUser, isAdmin } from '@/lib/server/auth';
 import { getDb } from '@/lib/server/db';
 import { rebuildBoard } from '@/lib/server/board';
+import { deleteAuthAccount, deletePlayerData } from '@/lib/server/delete-user';
 
 /** Admin only: every player, including hidden ones, plus totals. */
 export async function GET(req: Request) {
@@ -30,18 +31,19 @@ export async function GET(req: Request) {
   });
 }
 
-type Action = 'ban' | 'unban' | 'reset-name' | 'reset-best';
+type Action = 'ban' | 'unban' | 'reset-name' | 'reset-best' | 'delete';
 
 /** Admin only: acts on one player. */
 export async function POST(req: Request) {
   const bot = await rejectBots();
   if (bot) return bot;
   if (!isAdmin(await getUser(req))) return json({ error: 'forbidden' }, 403);
+  const admin = await getUser(req);
   let uid: string, action: Action;
   try {
     const body = (await readJson(req)) as { uid?: unknown; action?: unknown };
     if (typeof body.uid !== 'string' || !/^[A-Za-z0-9]{1,128}$/.test(body.uid)) throw new Error();
-    if (!['ban', 'unban', 'reset-name', 'reset-best'].includes(body.action as string)) throw new Error();
+    if (!['ban', 'unban', 'reset-name', 'reset-best', 'delete'].includes(body.action as string)) throw new Error();
     uid = body.uid;
     action = body.action as Action;
   } catch {
@@ -50,6 +52,18 @@ export async function POST(req: Request) {
 
   const db = getDb();
   const ref = db.collection('players').doc(uid);
+
+  if (action === 'delete') {
+    // the admin cannot delete themselves by accident
+    if (uid === admin?.uid) return json({ error: 'self' }, 400);
+    if (!(await ref.get()).exists) return json({ error: 'not-found' }, 404);
+    const removed = await deletePlayerData(db, uid);
+    await rebuildBoard(db);
+    // the sign-in account last: when that is not allowed, the data is gone all the same
+    const account = await deleteAuthAccount(uid);
+    return json({ ok: true, account, removed });
+  }
+
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw Object.assign(new Error('not-found'), { status: 404 });

@@ -818,6 +818,7 @@ const ACTION_LABEL = {
   unban: 'Entsperren',
   'reset-name': 'Name zurücksetzen',
   'reset-best': 'Bestzeit löschen',
+  delete: 'Komplett löschen',
 } as const;
 
 function PlayersPanel() {
@@ -838,10 +839,17 @@ function PlayersPanel() {
 
   async function act(p: AdminPlayer, action: keyof typeof ACTION_LABEL) {
     const who = p.name ?? p.uid.slice(0, 8);
-    if (action !== 'unban' && !confirm(`${ACTION_LABEL[action]}: ${who}?`)) return;
+    if (action === 'delete') {
+      if (!confirm(`${who} komplett löschen?\n\nProfil, Name, alle ${p.runs} Läufe, Freundschaften, eigene Gruppen und Problemmeldung werden unwiderruflich gelöscht.${p.banned ? '\n\nAchtung: Die Sperre geht dabei verloren.' : ''}`)) return;
+    } else if (action !== 'unban' && !confirm(`${ACTION_LABEL[action]}: ${who}?`)) return;
     setBusy(true);
+    setError('');
     try {
-      await api.adminAction(p.uid, action);
+      const r = await api.adminAction(p.uid, action);
+      if (action === 'delete') {
+        setOpen(null);
+        if (r.account === false) setError('Daten gelöscht. Das Anmeldekonto bei Google besteht noch (fehlende Berechtigung).');
+      }
       await load();
     } catch {
       setError('Aktion fehlgeschlagen.');
@@ -894,6 +902,9 @@ function PlayersPanel() {
                   </button>
                   <button disabled={busy} onClick={() => act(p, 'reset-best')}>
                     {ACTION_LABEL['reset-best']}
+                  </button>
+                  <button disabled={busy} className="danger" onClick={() => act(p, 'delete')}>
+                    {ACTION_LABEL.delete}
                   </button>
                 </div>
               </div>

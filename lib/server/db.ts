@@ -10,9 +10,11 @@ import { gcp } from '../config';
  * Federation), which then impersonate the runtime service account.
  */
 let db: Firestore | null = null;
+let client: ReturnType<typeof ExternalAccountClient.fromJSON> = null;
 
-export function getDb(): Firestore {
-  if (db) return db;
+/** The same short-lived Google credentials, for calls to Google APIs other than Firestore. */
+export function getGoogleClient(): NonNullable<typeof client> {
+  if (client) return client;
   const authClient = ExternalAccountClient.fromJSON({
     type: 'external_account',
     audience: `//iam.googleapis.com/projects/${gcp.projectNumber}/locations/global/workloadIdentityPools/${gcp.vercelPool}/providers/${gcp.vercelProvider}`,
@@ -22,6 +24,13 @@ export function getDb(): Firestore {
     subject_token_supplier: { getSubjectToken: () => getVercelOidcToken() },
   });
   if (!authClient) throw new Error('Could not create Google auth client');
+  client = authClient;
+  return client;
+}
+
+export function getDb(): Firestore {
+  if (db) return db;
+  const authClient = getGoogleClient();
   db = new Firestore({
     projectId: gcp.projectId,
     preferRest: true,

@@ -47,8 +47,8 @@ export const api = {
   saveProfile: (name: string, emoji: string) =>
     call<{ name: string; emoji: string }>('/api/profile', { method: 'POST', body: JSON.stringify({ name, emoji }) }),
   adminPlayers: () => call<AdminData>('/api/admin/players'),
-  adminAction: (uid: string, action: 'ban' | 'unban' | 'reset-name' | 'reset-best') =>
-    call<{ ok: true }>('/api/admin/players', { method: 'POST', body: JSON.stringify({ uid, action }) }),
+  adminAction: (uid: string, action: 'ban' | 'unban' | 'reset-name' | 'reset-best' | 'delete') =>
+    call<{ ok: true; account?: boolean }>('/api/admin/players', { method: 'POST', body: JSON.stringify({ uid, action }) }),
   sendLog: (text: string) => call<{ ok: true }>('/api/logs', { method: 'POST', body: JSON.stringify({ text }) }),
   adminLogs: () => call<{ logs: SentLog[] }>('/api/admin/logs'),
   adminDeleteLog: (uid: string) =>
