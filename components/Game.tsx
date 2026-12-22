@@ -10,11 +10,11 @@ import {
   BEAT_MS, DOT_R, MAX_RUN_MS, ON_DOT_TOLERANCE, formatMs, type Vec,
 } from '@/lib/shared/protocol';
 import { dlog, dlogRunStart, dlogRunStop, flushLog } from '@/lib/client/debuglog';
-import { AccountSheet, AdminSheet, DiagSheet, FriendsSheet, LeaderboardSheet, MenuSheet, OnboardingSheet, SignInSheet } from './Sheets';
+import { AccountSheet, AdminSheet, DiagSheet, ListsSheet, LeaderboardSheet, MenuSheet, OnboardingSheet, SignInSheet } from './Sheets';
 
 type Phase = 'idle' | 'holding' | 'result';
 type Result = { ms: number; previousBest: number; note: string | null; saved: boolean };
-type Sheet = 'menu' | 'diag' | 'signin' | 'account' | 'leaderboard' | 'onboarding' | 'admin' | 'friends' | null;
+type Sheet = 'menu' | 'diag' | 'signin' | 'account' | 'leaderboard' | 'onboarding' | 'admin' | 'lists' | null;
 
 /** What a held run needs between frames. Kept out of React state for speed. */
 type Run = {
@@ -638,7 +638,7 @@ export default function Game() {
         <MenuSheet user={user} profile={profile} onPick={(t) => setSheet(t)} onClose={() => setSheet(null)} />
       )}
       {sheet === 'diag' && <DiagSheet signedIn={!!user} onClose={() => setSheet(null)} />}
-      {sheet === 'friends' && user && <FriendsSheet onClose={() => setSheet(null)} />}
+      {sheet === 'lists' && user && <ListsSheet onClose={() => setSheet(null)} />}
       {sheet === 'admin' && profile?.admin && <AdminSheet onClose={() => setSheet(null)} />}
       {sheet === 'signin' && <SignInSheet onClose={() => setSheet(null)} />}
       {sheet === 'onboarding' && user && (

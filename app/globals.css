@@ -416,7 +416,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .logrow .who { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
 .logrow .e { flex: none; width: 1.9rem; text-align: center; font-size: 1.3rem; line-height: 1; }
 
-/* friends */
+/* lists */
 .fsect { display: flex; flex-direction: column; gap: 0.3rem; }
 .fsect h3 { font-size: 0.72rem; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 .flist { list-style: none; margin: 0; padding: 0; }
@@ -448,3 +448,5 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .stack > .link.danger { margin-left: 0; }
 .link:disabled { opacity: 0.4; }
 .stack > .name-input { flex: none; }
+.list-title { margin: 0; font-size: 1.05rem; }
+.listrow { color: var(--fg); font-size: 1rem; text-align: left; flex: 1; }

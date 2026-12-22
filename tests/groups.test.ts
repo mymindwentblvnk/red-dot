@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupBoard } from '../lib/server/groups-core';
+import { allowCreate, groupBoard } from '../lib/server/groups-core';
 import { cleanGroupName } from '../lib/shared/protocol';
 
 describe('groupBoard', () => {
@@ -30,5 +30,19 @@ describe('cleanGroupName', () => {
     expect(cleanGroupName('a'.repeat(25))).toBeNull();
     expect(cleanGroupName('<script>')).toBeNull();
     expect(cleanGroupName(42)).toBeNull();
+  });
+});
+
+describe('allowCreate', () => {
+  it('allows 4 creations per minute and gives slots back afterwards', () => {
+    let stamps: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      const next = allowCreate(stamps, 1000 + i * 100, 4, 60_000);
+      expect(next).not.toBeNull();
+      stamps = next!;
+    }
+    expect(allowCreate(stamps, 5000, 4, 60_000)).toBeNull();
+    const later = allowCreate(stamps, 61_100, 4, 60_000);
+    expect(later).toEqual([1100, 1200, 1300, 61_100].filter((t) => t > 1100));
   });
 });

@@ -17,11 +17,9 @@ export type Profile = {
 export type Entry = { name: string; emoji: string; ms: number };
 export type GroupInfo = { id: string; name: string; members: number; owner: boolean };
 export type GroupEntry = Entry & { owner: boolean; me: boolean };
-export type GroupBoard = { id: string; name: string; owner: boolean; entries: GroupEntry[] };
-type GroupAction = 'create' | 'add' | 'remove' | 'rename' | 'delete';
-export type Friend = { name: string; emoji: string };
-export type Friends = { friends: Friend[]; incoming: Friend[]; outgoing: Friend[] };
-type FriendAction = 'request' | 'accept' | 'decline' | 'cancel' | 'remove';
+export type Invite = { id: string; name: string; from: string };
+export type GroupBoard = { id: string; name: string; owner: boolean; entries: GroupEntry[]; pending: { name: string; emoji: string }[] };
+type GroupAction = 'create' | 'add' | 'cancel' | 'accept' | 'decline' | 'remove' | 'rename' | 'delete';
 export type AdminPlayer = { uid: string; name: string | null; emoji: string | null; bestMs: number; runs: number; offlineRuns: number; banned: boolean };
 export type SentLog = { uid: string; name: string | null; emoji: string | null; at: number; text: string };
 export type AdminData = { totals: { players: number; runs: number }; players: AdminPlayer[] };
@@ -55,11 +53,7 @@ export const api = {
   adminDeleteLog: (uid: string) =>
     call<{ ok: true }>('/api/admin/logs', { method: 'POST', body: JSON.stringify({ uid, action: 'delete' }) }),
   leaderboard: () => call<{ entries: Entry[] }>('/api/leaderboard'),
-  friends: () => call<Friends>('/api/friends'),
-  friendSuggest: (q: string) => call<{ suggestions: Friend[] }>(`/api/friends?q=${encodeURIComponent(q)}`),
-  friendAction: (action: FriendAction, name: string) =>
-    call<{ ok: true; status: 'pending' | 'accepted' | 'none' }>('/api/friends', { method: 'POST', body: JSON.stringify({ action, name }) }),
-  groups: () => call<{ groups: GroupInfo[] }>('/api/groups'),
+  groups: () => call<{ groups: GroupInfo[]; invites: Invite[] }>('/api/groups'),
   group: (id: string) => call<GroupBoard>(`/api/groups?id=${encodeURIComponent(id)}`),
   groupAction: (action: GroupAction, body: { id?: string; name?: string }) =>
     call<{ ok?: true; id?: string; name?: string }>('/api/groups', { method: 'POST', body: JSON.stringify({ action, ...body }) }),

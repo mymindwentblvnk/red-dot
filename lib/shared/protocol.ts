@@ -81,8 +81,8 @@ export function formatMs(ms: number, withTenths = true): string {
 
 /** Private leaderboards: a player can own a few, each with a limited number of members. */
 export const GROUP_MAX_MEMBERS = 50;
-/** Friendships plus open requests per player. */
-export const FRIENDS_MAX = 100;
+/** At most this many lists can be created per minute (stops scripted creation). */
+export const LISTS_PER_MINUTE = 4;
 export const GROUPS_PER_OWNER = 10;
 export const GROUP_NAME_MAX = 24;
 

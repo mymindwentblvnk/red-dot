@@ -20,7 +20,7 @@ async function deleteAll(db: Firestore, query: FirebaseFirestore.Query): Promise
 }
 
 /**
- * Removes a player completely: profile, unique name, runs, friendships, own groups, membership in
+ * Removes a player completely: profile, unique name, runs, own lists, membership in
  * other groups and the sent problem report. The player document goes last, so a failed attempt can
  * be repeated from the admin list.
  */
@@ -30,20 +30,22 @@ export async function deletePlayerData(db: Firestore, uid: string) {
   if (name) await db.collection('names').doc(name.toLocaleLowerCase('de')).delete();
 
   const runs = await deleteAll(db, db.collection('runs').where('uid', '==', uid));
-  const friendships = await deleteAll(db, db.collection('friendships').where('users', 'array-contains', uid));
   const groups = await deleteAll(db, db.collection('groups').where('owner', '==', uid));
 
-  // groups of other players: just leave them
+  // lists of other players: leave them and drop open invitations
   const member = await db.collection('groups').where('members', 'array-contains', uid).get();
-  for (let i = 0; i < member.docs.length; i += BATCH) {
+  const invited = await db.collection('groups').where('invited', 'array-contains', uid).get();
+  const docs = [...member.docs, ...invited.docs];
+  for (let i = 0; i < docs.length; i += BATCH) {
     const batch = db.batch();
-    member.docs.slice(i, i + BATCH).forEach((d) => batch.update(d.ref, { members: FieldValue.arrayRemove(uid) }));
+    docs.slice(i, i + BATCH).forEach((d) => batch.update(d.ref, { members: FieldValue.arrayRemove(uid), invited: FieldValue.arrayRemove(uid) }));
     await batch.commit();
   }
+  await db.collection('limits').doc(uid).delete();
 
   await db.collection('logs').doc(uid).delete();
   await playerRef.delete();
-  return { runs, friendships, groups, left: member.size };
+  return { runs, groups, left: member.size };
 }
 
 /**

@@ -62,7 +62,7 @@ export const IconAdmin = (p: P) => (
 );
 
 /** Two people side by side, with a gap between them. */
-export const IconFriends = (p: P) => (
+export const IconLists = (p: P) => (
   <Svg {...p}>
     <circle cx="8.5" cy="8.5" r="3" />
     <path d="M3 19.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5" />
