@@ -528,10 +528,11 @@ function ListView({ id, onGone, onChanged }: { id: string; onGone: () => void; o
 export type MenuTarget = 'signin' | 'account' | 'leaderboard' | 'lists' | 'diag' | 'admin';
 
 export function MenuSheet({
-  user, profile, onPick, onClose,
+  user, profile, invites = 0, onPick, onClose,
 }: {
   user: User | null;
   profile: Profile | null;
+  invites?: number;
   onPick: (t: MenuTarget) => void;
   onClose: () => void;
 }) {
@@ -557,6 +558,7 @@ export function MenuSheet({
           <button onClick={() => onPick('lists')}>
             <span className="mi"><IconLists /></span>
             <span>Meine Listen</span>
+            {invites > 0 && <span className="dot-badge inline" aria-label="offene Einladungen" />}
           </button>
         )}
         {profile?.admin && (

@@ -76,6 +76,7 @@ export default function Game() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [best, setBest] = useState(0);
   const [sheet, setSheet] = useState<Sheet>(null);
+  const [openInvites, setOpenInvites] = useState(0);
   // the frame loop and event handlers outlive renders: read live values from refs
   const userRef = useRef<User | null>(null);
   const bestRef = useRef(0);
@@ -121,6 +122,17 @@ export default function Game() {
       await refreshProfile();
     });
   }, [refreshProfile]);
+
+  // open list invitations: checked when the player changes screens and when the app comes back to the front
+  const named = !!user && !!profile?.name;
+  useEffect(() => {
+    if (!named) return setOpenInvites(0);
+    const check = () => api.groups().then((r) => setOpenInvites(r.invites.length), () => {});
+    void check();
+    const onVisible = () => document.visibilityState === 'visible' && void check();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [named, sheet]);
 
   /* ---------- offline play ---------- */
 
@@ -593,8 +605,9 @@ export default function Game() {
                 Anmelden
               </button>
             )}
-            <button className="burger" onClick={() => setSheet('menu')} aria-label="Menü">
+            <button className="burger" onClick={() => setSheet('menu')} aria-label={openInvites ? 'Menü, offene Einladungen' : 'Menü'}>
               <span className="lines" />
+              {openInvites > 0 && <span className="dot-badge" aria-hidden="true" />}
             </button>
           </div>
         )}
@@ -635,7 +648,7 @@ export default function Game() {
       </footer>
 
       {sheet === 'menu' && (
-        <MenuSheet user={user} profile={profile} onPick={(t) => setSheet(t)} onClose={() => setSheet(null)} />
+        <MenuSheet user={user} profile={profile} invites={openInvites} onPick={(t) => setSheet(t)} onClose={() => setSheet(null)} />
       )}
       {sheet === 'diag' && <DiagSheet signedIn={!!user} onClose={() => setSheet(null)} />}
       {sheet === 'lists' && user && <ListsSheet onClose={() => setSheet(null)} />}

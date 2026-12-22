@@ -450,3 +450,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .stack > .name-input { flex: none; }
 .list-title { margin: 0; font-size: 1.05rem; }
 .listrow { color: var(--fg); font-size: 1rem; text-align: left; flex: 1; }
+.burger { position: relative; }
+.dot-badge {
+  position: absolute; top: 0.55rem; right: 0.55rem;
+  width: 0.55rem; height: 0.55rem; border-radius: 50%;
+  background: #ff4a3d; box-shadow: 0 0 0 2px var(--bg, #000);
+}
+.dot-badge.inline { position: static; margin-left: 0.5rem; box-shadow: none; flex: none; }
