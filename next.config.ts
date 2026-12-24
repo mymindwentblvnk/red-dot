@@ -21,9 +21,17 @@ const config: NextConfig = {
   // number 0 fails with "toProto3JSON: don't know how to convert value 0"), so
   // Node loads them from node_modules as they are.
   serverExternalPackages: ['@google-cloud/firestore', 'google-gax', 'google-auth-library', 'protobufjs'],
+  async rewrites() {
+    const firebase = 'https://reddot-game-x7.firebaseapp.com/__';
+    return [
+      { source: '/__/auth/:path*', destination: `${firebase}/auth/:path*` },
+      { source: '/__/firebase/init.json', destination: `${firebase}/firebase/init.json` },
+    ];
+  },
   async headers() {
     return [
-      { source: '/:path*', headers: securityHeaders },
+      // not on /__/ : Firebase's sign-in pages must be allowed in a frame
+      { source: '/((?!__/).*)', headers: securityHeaders },
       // the service worker file must always be checked for updates
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, max-age=0' }, { key: 'Service-Worker-Allowed', value: '/' }] },
     ];

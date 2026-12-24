@@ -1,7 +1,7 @@
 /* Red Dot service worker: lets the app open without a connection.
  * - the page ("/"): network first (so updates arrive at once), the last copy when offline
  * - /_next/static and /icons: files with a content hash, so cache first
- * - /api: never touched
+ * - /api and /__ (sign-in pages): never touched
  */
 const PAGES = 'reddot-pages-v1';
 const STATIC = 'reddot-static-v1';
@@ -60,7 +60,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/__/')) return;
   if (req.mode === 'navigate') return void e.respondWith(page(req));
   if (isStatic(url)) e.respondWith(cacheFirst(req));
 });
